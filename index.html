@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#05070C">
+  <meta name="description" content="Control de la excavadora IoT con el giroscopio y el acelerómetro del teléfono (práctica 5.2).">
+  <title>Sensores IoT · Excavadora 5.2</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%2305070C%22/%3E%3Crect x=%2211%22 y=%225%22 width=%2210%22 height=%2222%22 rx=%223%22 fill=%22none%22 stroke=%22%23C9CED7%22 stroke-width=%222%22/%3E%3Cellipse cx=%2216%22 cy=%2216%22 rx=%2213%22 ry=%224.5%22 fill=%22none%22 stroke=%22%235B86FF%22 stroke-width=%222%22/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link rel="stylesheet" href="css/styles.css?v=1">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="barra">
+      <div class="marca">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="11" y="5" width="10" height="22" rx="3"/><ellipse cx="16" cy="16" rx="13" ry="4.5"/></svg>
+        <div><h1>Sensores IoT</h1><p>Práctica 5.2 · Excavadora</p></div>
+      </div>
+      <div class="estado" id="estado" data-estado="DESARMADO" role="status" aria-live="polite">
+        <span class="estado-punto" aria-hidden="true"></span><span id="estado-texto">DESARMADO</span>
+      </div>
+    </header>
+
+    <ul class="indicadores" aria-label="Estado de las conexiones">
+      <li id="ind-sensores" data-e="off" title="Sensores"><i aria-hidden="true"></i><span>Sensores</span><b>apagados</b></li>
+      <li id="ind-wss" data-e="off" title="WebSocket WSS"><i aria-hidden="true"></i><span>WSS</span><b>cerrado</b></li>
+      <li id="ind-api" data-e="espera" title="API AWS (/salud)"><i aria-hidden="true"></i><span>API AWS</span><b>verificando</b></li>
+      <li id="ind-rds" data-e="espera" title="Amazon RDS (/salud/rds)"><i aria-hidden="true"></i><span>RDS</span><b>Sin verificar</b></li>
+    </ul>
+
+    <nav class="pestanas" role="tablist" aria-label="Secciones">
+      <button role="tab" id="t-control" aria-controls="p-control" aria-selected="true" data-pestana="control">Control</button>
+      <button role="tab" id="t-sensores" aria-controls="p-sensores" aria-selected="false" data-pestana="sensores">Sensores</button>
+      <button role="tab" id="t-consola" aria-controls="p-consola" aria-selected="false" data-pestana="consola">Consola</button>
+      <button role="tab" id="t-cuenta" aria-controls="p-cuenta" aria-selected="false" data-pestana="cuenta">Cuenta</button>
+    </nav>
+
+    <main class="paneles">
+      <!-- ============ CONTROL ============ -->
+      <section class="panel" id="p-control" role="tabpanel" aria-labelledby="t-control">
+        <div class="visor" aria-label="Representación del teléfono">
+          <div class="brujula">
+            <svg viewBox="0 0 160 160" aria-hidden="true">
+              <circle cx="80" cy="80" r="72" class="aro"/>
+              <path d="M61.37,10.45 A72,72 0 0,1 98.63,10.45" class="zona-cabina"/>
+              <g class="marcas">
+                <line x1="80" y1="4" x2="80" y2="14"/><line x1="156" y1="80" x2="146" y2="80"/>
+                <line x1="80" y1="156" x2="80" y2="146"/><line x1="4" y1="80" x2="14" y2="80"/>
+              </g>
+              <g id="aguja"><line x1="80" y1="80" x2="80" y2="12" class="aguja"/><circle cx="80" cy="12" r="4" class="aguja-punta"/></g>
+            </svg>
+            <div class="escena"><div class="telefono" id="telefono"><span class="eje-y"></span><span class="eje-x"></span><span class="camara"></span></div></div>
+            <span class="brujula-texto" id="giro-texto">giro 0°</span>
+          </div>
+          <div class="nivel" aria-hidden="true">
+            <span class="nivel-zona"></span><span class="nivel-cruz-h"></span><span class="nivel-cruz-v"></span>
+            <span class="nivel-punto" id="nivel-punto"></span>
+            <small class="nivel-et et-arriba">Adelante</small><small class="nivel-et et-abajo">Atrás</small>
+          </div>
+          <div class="barra-av" aria-hidden="true" title="Aceleración vertical">
+            <span class="umbral u-arriba"></span><span class="umbral u-abajo"></span><span class="av-valor" id="av-barra"></span>
+          </div>
+        </div>
+
+        <ol class="cadena" aria-label="Del gesto al evento WSS">
+          <li id="c-gesto"><span>Gesto</span><b>—</b></li>
+          <li id="c-sol"><span>Solicitud</span><b>—</b></li>
+          <li id="c-http"><span>HTTP</span><b>—</b></li>
+          <li id="c-wss"><span>Evento WSS</span><b>—</b></li>
+        </ol>
+        <p class="nota">HTTP 200 = acuse del backend. El evento WSS no confirma movimiento físico.</p>
+
+        <div class="modo" role="radiogroup" aria-label="Modo de envío">
+          <button role="radio" aria-checked="true" data-modo="local" id="m-local">Local <small>no envía</small></button>
+          <button role="radio" aria-checked="false" data-modo="aws" id="m-aws">AWS <small>REST + WSS</small></button>
+        </div>
+
+        <div class="fila">
+          <button class="btn-iot" id="b-sensores" type="button">Activar sensores</button>
+          <button class="btn-iot" id="b-calibrar" type="button" disabled>Calibrar neutral</button>
+        </div>
+
+        <div class="fila mando">
+          <button class="hab" id="b-hab" type="button" disabled aria-describedby="ayuda">
+            <span class="hab-titulo">Mantén para mover</span><span class="hab-sub" id="hab-sub">habilitación desarmada</span>
+          </button>
+          <button class="stop" id="b-stop" type="button" aria-keyshortcuts="Escape">DETENER</button>
+        </div>
+
+        <div class="fila mecanismos" id="mecanismos" aria-label="Mecanismos restantes"></div>
+        <p class="ayuda" id="ayuda" aria-live="polite">Activa los sensores para empezar. Sin habilitación nada se envía.</p>
+      </section>
+
+      <!-- ============ SENSORES ============ -->
+      <section class="panel" id="p-sensores" role="tabpanel" aria-labelledby="t-sensores" hidden>
+        <div class="tarjeta">
+          <h2>Orientación <small>grados · relativo a la neutral</small></h2>
+          <dl class="lecturas tres">
+            <div><dt>alpha <em>Z</em></dt><dd id="l-alpha">—</dd><dd class="rel" id="r-alpha">—</dd></div>
+            <div><dt>beta <em>X</em></dt><dd id="l-beta">—</dd><dd class="rel" id="r-beta">—</dd></div>
+            <div><dt>gamma <em>Y</em></dt><dd id="l-gamma">—</dd><dd class="rel" id="r-gamma">—</dd></div>
+          </dl>
+        </div>
+        <div class="tarjeta">
+          <h2>Aceleración <small>m/s² · sin gravedad / con gravedad</small></h2>
+          <dl class="lecturas tres">
+            <div><dt>X</dt><dd id="l-ax">—</dd><dd class="rel" id="l-gx">—</dd></div>
+            <div><dt>Y</dt><dd id="l-ay">—</dd><dd class="rel" id="l-gy">—</dd></div>
+            <div><dt>Z</dt><dd id="l-az">—</dd><dd class="rel" id="l-gz">—</dd></div>
+          </dl>
+          <dl class="lecturas cuatro">
+            <div><dt>vertical</dt><dd id="l-av">—</dd></div>
+            <div><dt>giro °/s</dt><dd id="l-rot">—</dd></div>
+            <div><dt>frecuencia</dt><dd id="l-hz">—</dd></div>
+            <div><dt>edad</dt><dd id="l-edad">—</dd></div>
+          </dl>
+        </div>
+        <div class="tarjeta">
+          <h2>Calibración y diagnóstico</h2>
+          <dl class="diag">
+            <div><dt>Neutral</dt><dd id="d-neutral">sin calibrar</dd></div>
+            <div><dt>Sacudidas</dt><dd id="d-sacudida">sin calibrar</dd></div>
+            <div><dt>Pantalla</dt><dd id="d-pantalla">—</dd></div>
+            <div><dt>Fuente</dt><dd id="d-fuente">—</dd></div>
+            <div><dt>Contexto</dt><dd id="d-contexto">—</dd></div>
+            <div><dt>Navegador</dt><dd id="d-navegador">—</dd></div>
+          </dl>
+          <p class="umbrales" id="d-umbrales"></p>
+        </div>
+        <div class="tarjeta simulador" id="simulador" hidden>
+          <h2>Simulación local <small>escritorio · nunca envía a AWS</small></h2>
+          <label>alpha <input type="range" id="s-alpha" min="-60" max="60" value="0"><output id="o-alpha">0°</output></label>
+          <label>beta <input type="range" id="s-beta" min="-10" max="80" value="35"><output id="o-beta">35°</output></label>
+          <label>gamma <input type="range" id="s-gamma" min="-45" max="45" value="0"><output id="o-gamma">0°</output></label>
+          <div class="fila">
+            <button class="btn-iot" type="button" id="s-iniciar">Usar simulación</button>
+            <button class="btn-iot" type="button" id="s-centro">Neutral</button>
+            <button class="btn-iot" type="button" id="s-arriba">Sacudir ↑</button>
+            <button class="btn-iot" type="button" id="s-abajo">Sacudir ↓</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ CONSOLA ============ -->
+      <section class="panel" id="p-consola" role="tabpanel" aria-labelledby="t-consola" hidden>
+        <div class="ultimos">
+          <div class="tarjeta"><h2>Última respuesta HTTP</h2><p class="mono" id="u-http">—</p></div>
+          <div class="tarjeta"><h2>Último evento WSS</h2><p class="mono" id="u-wss">—</p></div>
+        </div>
+        <div class="tarjeta consola">
+          <div class="consola-cab">
+            <h2>Consola</h2>
+            <div>
+              <button class="btn-iot chico" type="button" id="b-caida">Simular caída WSS</button>
+              <button class="btn-iot chico" type="button" id="b-limpiar">Limpiar</button>
+            </div>
+          </div>
+          <ol class="log" id="log" aria-live="polite" aria-label="Registro con hora"></ol>
+        </div>
+      </section>
+
+      <!-- ============ CUENTA ============ -->
+      <section class="panel" id="p-cuenta" role="tabpanel" aria-labelledby="t-cuenta" hidden>
+        <form class="tarjeta" id="f-login" autocomplete="on">
+          <h2>Iniciar sesión <small>cuenta de la plataforma (4.3)</small></h2>
+          <label class="campo">Correo<input type="email" id="i-correo" autocomplete="username" required></label>
+          <label class="campo">Contraseña<input type="password" id="i-pass" autocomplete="current-password" required></label>
+          <div class="fila">
+            <button class="btn-iot primario" type="submit" id="b-entrar">Entrar</button>
+            <button class="btn-iot" type="button" id="b-invitado">Prueba de invitado · 5 min</button>
+          </div>
+          <p class="ayuda" id="login-msg" aria-live="polite"></p>
+        </form>
+        <div class="tarjeta" id="sesion" hidden>
+          <h2>Sesión</h2>
+          <dl class="diag">
+            <div><dt>Usuario</dt><dd id="s-usuario">—</dd></div>
+            <div><dt>Rol</dt><dd id="s-rol">—</dd></div>
+            <div><dt>Vence</dt><dd id="s-vence">—</dd></div>
+          </dl>
+          <label class="campo">Vehículo<select id="s-vehiculo"></select></label>
+          <p class="ayuda" id="s-catalogo">—</p>
+          <div class="fila">
+            <button class="btn-iot" type="button" id="b-wss">Reconectar WSS</button>
+            <button class="btn-iot" type="button" id="b-salir">Cerrar sesión</button>
+          </div>
+        </div>
+        <div class="tarjeta">
+          <h2>Backend</h2>
+          <p class="mono" id="api-url">—</p>
+          <div class="fila"><a class="btn-iot" id="b-swagger" target="_blank" rel="noopener">Abrir Swagger</a></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="creditos">© 2026 Juan Moisés Gómez Aispuro · ISC · TecNM campus Pachuca</footer>
+  </div>
+  <noscript><p class="creditos">Esta aplicación necesita JavaScript.</p></noscript>
+  <script type="module" src="js/app.js?v=1"></script>
+</body>
+</html>
