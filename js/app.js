@@ -55,7 +55,9 @@ function alControl(tipo, d) {
       UI.log(`← HTTP ${r.status} ${d.nombre} en ${d.ms} ms (acuse del backend)`, 'ok');
     }
   } else if (tipo === 'tardia') {
-    UI.log(`Respuesta tardía de ${d.nombre} ignorada: llegó después de DETENER`, 'aviso');
+    const r = d.resultado;
+    if (r && !local) UI.ultimo('http', `${UI.hora()} · HTTP ${r.status} · ${d.nombre} (código ${r.codigo}) · ${d.ms} ms · tardía: no reactiva nada`);
+    UI.log(`Respuesta tardía de ${d.nombre}${r ? ` (HTTP ${r.status ?? 'local'})` : ''} ignorada: llegó después de DETENER${local ? '' : '; se confirma DETENER'}`, 'aviso');
   } else if (tipo === 'error') {
     UI.eslabon('http', d.status ? `HTTP ${d.status}` : 'ERROR', 'error');
     UI.ultimo('http', `${UI.hora()} · ${d.nombre ?? 'control'} · ${d.mensaje}`);
@@ -462,8 +464,8 @@ function alEvento(ev) {
       u.wss = true;
       UI.eslabon('wss', `${ev.comando} ✓`, 'ok');
       UI.log(`Correlación: solicitud #${u.id} ${u.nombre} ↔ evento WSS (${Math.round(ahora() - u.t)} ms después de solicitar)`, 'ok');
-    } else {
-      UI.eslabon('wss', `${ev.comando} · otro`, '');
+    } else if (!(u && u.wss && u.id_comando === ev.id_comando)) {
+      UI.eslabon('wss', `${ev.comando} · otro`, '');     // evento de otro cliente (CONTROL, Postman…)
     }
   } else if (ev.evento === 'error') {
     UI.eslabon('wss', 'error', 'error');
