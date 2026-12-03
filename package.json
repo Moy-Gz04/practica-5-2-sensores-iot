@@ -1,0 +1,10 @@
+{
+  "name": "practica-5-2-sensores-iot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Control de la excavadora IoT con giroscopio y acelerómetro del teléfono (práctica 5.2)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
