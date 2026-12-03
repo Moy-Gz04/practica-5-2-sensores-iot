@@ -2,7 +2,9 @@
 
 Aplicación web **independiente** que interpreta inclinaciones, rotaciones y sacudidas del teléfono (giroscopio + acelerómetro) y las convierte en comandos para la **excavadora IoT**, usando las APIs FastAPI ya desplegadas en AWS EC2, su canal WSS y Amazon RDS MySQL.
 
-- **Aplicación publicada (GitHub Pages):** https://moy-gz04.github.io/practica-5-2-sensores-iot/
+- **Aplicación publicada (Vercel):** https://sensores-iot-gomez-aispuro.vercel.app
+- **Repositorio:** https://github.com/Moy-Gz04/practica-5-2-sensores-iot (cada push a `main` redepliega en Vercel)
+- Copia de respaldo en GitHub Pages: https://moy-gz04.github.io/practica-5-2-sensores-iot/
 - **API (HTTPS):** https://13-218-5-111.sslip.io · Swagger: https://13-218-5-111.sslip.io/docs
 - **WSS:** `wss://13-218-5-111.sslip.io/ws/vehiculos/{id}?token=<Bearer>`
 - **No modifica** CONTROL (4.1/4.2/4.3), visión por computadora (5.1), el backend ni RDS. **No conecta hardware:** la validación termina en el evento WSS.
@@ -128,8 +130,14 @@ Catálogo real de la unidad de exhibición (#21); los ids se leen siempre de `GE
 
 No hay dependencias ni compilación. La app es HTML + CSS + JavaScript ES6 (módulos) + Bootstrap 5 por CDN.
 
-1. **Pruebas de interfaz:** abre la carpeta en VS Code → *Open with Live Server*. `localhost` es contexto seguro, pero el backend solo autoriza CORS para `https://moy-gz04.github.io`, así que en local los indicadores API/RDS saldrán en error. Para eso existe la **simulación local**.
-2. **Sensores reales:** abre la URL de GitHub Pages en el teléfono (HTTPS) → *Activar sensores* (iOS pide permiso) → *Calibrar neutral*.
+1. **Pruebas de interfaz:** abre la carpeta en VS Code → *Open with Live Server*. `localhost` es contexto seguro, pero el backend solo autoriza CORS para los orígenes publicados, así que en local los indicadores API/RDS saldrán en error. Para eso existe la **simulación local**.
+2. **Sensores reales:** abre la URL de Vercel en el teléfono (HTTPS) → *Activar sensores* (iOS pide permiso) → *Calibrar neutral*.
+
+### Publicación en Vercel
+
+Proyecto estático (sin build): *Add New → Project → Import* `Moy-Gz04/practica-5-2-sensores-iot`, *Framework Preset: Other*, sin comando de build y carpeta de salida `./`. `vercel.json` agrega `Permissions-Policy` para acelerómetro y giroscopio y encabezados de seguridad. Cada push a `main` redepliega.
+
+**CORS:** el backend solo acepta orígenes exactos. Hay que agregar `https://sensores-iot-gomez-aispuro.vercel.app` a `CORS_ORIGENES` en el `.env` del EC2 (separado por comas, sin borrar los existentes) y reiniciar la API. Sin eso el navegador bloquea las peticiones (CORS no es autenticación: el token sigue siendo obligatorio).
 3. **Pruebas unitarias:** `npm test` (Node 18+). Sin red ni navegador.
 
 ### Uso
@@ -165,8 +173,8 @@ Neutral, ruido dentro de la zona muerta, límites exactos (10° no dispara, 10.1
 
 ## Seguridad
 
-- [x] Página HTTPS (GitHub Pages), API HTTPS y eventos WSS; sin mixed content.
-- [x] CORS: el backend ya autoriza el origen `https://moy-gz04.github.io`. CORS no se usa como autenticación: toda operación exige token.
+- [x] Página HTTPS (Vercel), API HTTPS y eventos WSS; sin mixed content.
+- [x] CORS: el backend autoriza el origen exacto de Vercel (`CORS_ORIGENES`). CORS no se usa como autenticación: toda operación exige token.
 - [x] Sin claves de AWS, RDS, `X-API-Key` ni contraseñas en el repositorio. El token de sesión vive en `sessionStorage` y se borra al cerrar la pestaña.
 - [x] Las lecturas de sensores se procesan en el teléfono; solo se envían comandos.
 - [x] Todo texto remoto se pinta con `textContent`; se valida el esquema del catálogo y de los eventos, y se filtran eventos de otras unidades.
