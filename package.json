@@ -1,10 +1,15 @@
 {
   "name": "practica-5-2-sensores-iot",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Control de la excavadora IoT con giroscopio y acelerómetro del teléfono (práctica 5.2)",
+  "description": "Plataforma CONTROL de la excavadora IoT con gestos por cámara (5.1) y sensores del teléfono (5.2): REST + WSS en AWS",
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test tests/*.test.js",
+    "guia": "node herramientas/generar-guia-gestos.mjs",
+    "start": "npx --yes http-server -c-1 -p 5500 ."
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

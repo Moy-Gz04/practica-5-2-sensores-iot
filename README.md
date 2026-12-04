@@ -1,13 +1,12 @@
 # Práctica 5.2 · Electrónica sensorial para IoT
 
-Aplicación web **independiente** que interpreta inclinaciones, rotaciones y sacudidas del teléfono (giroscopio + acelerómetro) y las convierte en comandos para la **excavadora IoT**, usando las APIs FastAPI ya desplegadas en AWS EC2, su canal WSS y Amazon RDS MySQL.
+Control de la **excavadora IoT** con el **giroscopio y el acelerómetro del teléfono**, **integrado en la plataforma CONTROL** junto con todo lo de la práctica 5.1: RC Clásico, Gamepad, Joystick, **Gestos · Cámara (5.1)**, Demon · Voz, Monitoreo, Administración y prueba de invitado. La nueva fuente de control es **Sensores · Teléfono**. Reutiliza las APIs FastAPI en AWS EC2, su canal WSS y Amazon RDS MySQL.
 
-- **Aplicación publicada (Vercel):** https://sensores-iot-gomez-aispuro.vercel.app
-- **Repositorio:** https://github.com/Moy-Gz04/practica-5-2-sensores-iot (cada push a `main` redepliega en Vercel)
-- Copia de respaldo en GitHub Pages: https://moy-gz04.github.io/practica-5-2-sensores-iot/
+- **Aplicación publicada (Vercel):** https://sensores-iot-gomez-aispuro.vercel.app → *Elige tu control › Sensores · Teléfono*
+- **Repositorio:** https://github.com/Moy-Gz04/practica-5-2-sensores-iot (cada push a `main` redespliega en Vercel)
 - **API (HTTPS):** https://13-218-5-111.sslip.io · Swagger: https://13-218-5-111.sslip.io/docs
-- **WSS:** `wss://13-218-5-111.sslip.io/ws/vehiculos/{id}?token=<Bearer>`
-- **No modifica** CONTROL (4.1/4.2/4.3), visión por computadora (5.1), el backend ni RDS. **No conecta hardware:** la validación termina en el evento WSS.
+- **WSS:** `wss://13-218-5-111.sslip.io/ws/vehiculos/{id}?token=<Bearer>` (una sola conexión por pestaña, compartida por todas las vistas)
+- No se modificaron el repositorio de la 5.1, el de CONTROL, el backend ni RDS (solo se autorizó el origen de Vercel en `CORS_ORIGENES`). **No se conecta hardware**: la validación termina en el evento WSS.
 
 ## Arquitectura y flujo
 
@@ -36,20 +35,29 @@ La app **procesa las lecturas localmente** y solo envía comandos: nunca transmi
 
 ```
 practica-5-2-sensores-iot/
-├── index.html                 Interfaz (pestañas Control · Sensores · Consola · Cuenta), créditos y favicon
-├── css/styles.css             Estilos móviles; en escritorio CONTROL fijo + pestañas
-├── js/
-│   ├── config.js              URL, tiempos, zonas muertas, umbrales, mapa gesto → comando (sin secretos)
-│   ├── sensor-manager.js      Permisos, listeners, muestras, simulación de escritorio
-│   ├── orientation-engine.js  PURO: normalización circular, calibración, filtro, zona muerta, histéresis
-│   ├── shake-engine.js        PURO: proyección vertical, validación de gravedad, máquina de sacudida
-│   ├── command-controller.js  PURO: estabilidad 250 ms, envío por transición, DETENER prioritario, errores
-│   ├── api-client.js          Fetch + async/await, timeout, errores, catálogo y adaptador REST
-│   ├── ws-client.js           WSS: estados, ping, reconexión con espera creciente y límite
-│   ├── ui.js                  Solo DOM (textContent para todo dato remoto)
-│   └── app.js                 Orquestación, estados, sesión, indicadores
-├── tests/                     Pruebas unitarias con muestras sintéticas (node --test)
-└── package.json               Solo para `npm test` (la app no tiene dependencias)
+├── index.html                    Plataforma: cabecera (3 indicadores), login/invitado, «Elige tu control» (6 fuentes),
+│                                 escena de cada control, MONITOREO, ADMINISTRACIÓN, guías y créditos
+├── assets/
+│   ├── css/  app.css · monitoreo.css · admin.css · gestos.css (5.1) · sensores.css (5.2: escena, selector 2×3 en
+│   │         teléfono, barra unificada de CONTROL y arreglo de Demon)
+│   └── js/
+│       ├── app.js · config.js      Entrada y configuración compartida (API, WSS, tiempos)
+│       ├── servicios/              api.js (REST) · socket.js (WSS único) · sesion.js · conectividad.js
+│       ├── estado/vehiculo.js      Vehículo elegido, compartido por todas las vistas
+│       ├── vistas/                 control.js (selector de fuente) · gestos.js (5.1) · sensores.js (5.2) · monitoreo.js …
+│       ├── cv/                     5.1: cámara, MediaPipe, motor de gestos y controlador
+│       └── sensores/               5.2 (módulos pedidos por la práctica)
+│           ├── config.js           Zonas muertas, umbrales y mapa gesto → comando (sin secretos)
+│           ├── sensor-manager.js   Permisos, listeners, muestras con tiempo monotónico y simulación de escritorio
+│           ├── orientation-engine.js  PURO: normalización circular, calibración, filtro, zona muerta, histéresis
+│           ├── shake-engine.js     PURO: proyección vertical, validación de gravedad, máquina de sacudida
+│           ├── command-controller.js  PURO: estabilidad, envío por transición, DETENER prioritario, errores
+│           ├── api-client.js       Adaptador de comandos sobre el api.js de la plataforma (no duplica contratos)
+│           ├── ws-client.js        Canal de sensores sobre el socket.js único de la plataforma
+│           └── ui.js               Solo DOM de la escena (textContent para todo dato remoto)
+├── tests/                          49 pruebas (5.1 + 5.2) con muestras sintéticas: `npm test`
+├── docs/INTEGRACION.md             Cómo se integró cada fuente en CONTROL
+└── vercel.json                     Sitio estático + Permissions-Policy (cámara, micrófono, acelerómetro, giroscopio)
 ```
 
 ## Contratos reales usados (verificados contra la API el 2026-12-03)
@@ -142,10 +150,11 @@ Proyecto estático (sin build): *Add New → Project → Import* `Moy-Gz04/pract
 
 ### Uso
 
-1. **Cuenta:** inicia sesión con tu cuenta de la plataforma, o pide una *Prueba de invitado* (reserva la unidad de exhibición 5 min). Se cargan los vehículos, el catálogo y se abre el WSS.
-2. **Control:** *Activar sensores* → *Calibrar neutral* en una postura cómoda (teléfono vertical, unos 30–45° hacia ti).
-3. En **Local** practica los gestos: la cadena muestra gesto y solicitud, pero «local / sin red».
-4. Cambia a **AWS** y **mantén presionado** «Mantén para mover». Inclina, rota o sacude; suelta para detener. **DETENER** (o la tecla Esc) siempre detiene.
+1. Inicia sesión con tu cuenta o pide la **prueba de invitado** (5 min). Se cargan tus vehículos y se abre el WSS.
+2. *Elige tu control › Sensores · Teléfono* → **Activar sensores** (iOS pide permiso) → **Calibrar neutral** en una postura cómoda (teléfono vertical, unos 30–45° hacia ti).
+3. Con **Envío: LOCAL** practica: el LCD muestra el comando que pediría cada gesto, sin enviarlo.
+4. Toca **Envío: AWS** y **mantén presionado** «Mantén para mover». Inclina, rota o sacude; suelta para detener. **ALTO** (o Esc) siempre detiene.
+5. *Guía · Diagnóstico*: tabla de movimientos con códigos reales, lecturas completas, permisos, umbrales, prueba D, simulación de escritorio y bitácora.
 
 ## Verificación con un cliente WSS independiente (Postman)
 
@@ -157,7 +166,7 @@ Proyecto estático (sin build): *Add New → Project → Import* `Moy-Gz04/pract
 
 ## Pruebas
 
-### Unitarias (`npm test`): 23 casos, todos correctos
+### Unitarias (`npm test`): 49 casos (23 de sensores 5.2 + 26 de gestos 5.1), todos correctos
 
 Neutral, ruido dentro de la zona muerta, límites exactos (10° no dispara, 10.1° sí), cruce 359°/0°, histéresis, conflicto, valores null, calibración con movimiento rechazada, filtro circular, vector arriba, sacudida arriba/abajo una sola vez (el frenado no cuenta), vibración < 100 ms, aceleración lenta sin frenado, bloqueo de 800 ms, gravedad estimada e invertida, estabilidad de 250 ms sin ráfagas, conflicto/inválido → DETENER, pulso + DETENER, exigencia de neutral tras sacudida, prioridad de DETENER con respuesta tardía, error HTTP → ERROR + un DETENER + rearme manual, sin bucle si DETENER también falla y botones táctiles.
 
@@ -191,18 +200,15 @@ Neutral, ruido dentro de la zona muerta, límites exactos (10° no dispara, 10.1
 - α es relativo a la calibración, no un rumbo absoluto. El ángulo de la cabina **no** coincide con el del teléfono: el giro es direccional (izquierda/derecha).
 - Las ráfagas del navegador al cambiar de pestaña se cubren con el desarme por visibilidad. Ningún navegador garantiza enviar algo al cerrar la página.
 
-## Integración futura con CONTROL (sin modificar CONTROL ahora)
+## Integración con CONTROL y la práctica 5.1
 
-1. Copiar `orientation-engine.js`, `shake-engine.js` y `command-controller.js` a `assets/js/sensores/` de CONTROL. Son puros y no dependen del DOM ni de la red.
-2. **No duplicar contratos:** crear el adaptador con el cliente REST de CONTROL:
-   ```js
-   import { post, rutas } from '../servicios/api.js';
-   const adaptador = crearAdaptadorRest({ post, rutaMovimientos: rutas.movimientos, idVehiculo, catalogo, origen: 'WEB-SENSORES' });
-   ```
-   (`crearAdaptadorRest` acepta clientes que devuelven `datos` directamente, como el `api.js` de CONTROL.)
-3. Reutilizar el WebSocket único de CONTROL (`servicios/socket.js`) en lugar de `ws-client.js`.
-4. **Fuente de control exclusiva:** un selector `joystick | gamepad | voz | visión (5.1) | sensores`. Al cambiar de fuente se llama `controlador.desarmar()`, que envía DETENER, y solo la fuente activa puede llamar a `armar()`.
-5. El ESP32 deberá tener su propio watchdog (detener motores si deja de recibir avisos), porque la página no garantiza la detención.
+1. La plataforma de la 5.1 (CONTROL 4.1–4.3 + Gestos) se trajo a este repositorio **sin modificar** los repositorios originales; aquí se agregó la sexta fuente **Sensores · Teléfono**.
+2. `vistas/control.js` crea la vista (`iniciarSensores()`), la registra en «Elige tu control» y la apaga al elegir otra fuente: **una sola fuente activa**. Al cambiar de fuente, de vista, de vehículo, ocultar la pestaña o cerrar sesión → desarme + **DETENER** + sensores apagados.
+3. **Sin contratos duplicados:** sesión (`sesion.js`), vehículo (`estado/vehiculo.js`), REST (`api.js`) y WSS (`socket.js`) son los de la plataforma. Los motores (`orientation-engine`, `shake-engine`, `command-controller`) son puros y reutilizables.
+4. Lo que mande Sensores aparece en **MONITOREO** (último movimiento e historial de RDS) como cualquier otra fuente, con origen `SENSORES-5.2` (con invitado el backend registra `INVITADO`).
+5. **Diseño:** mismo lenguaje visual (LCD, ALTO, botones). Se probó sin desplazamiento en iPhone 15 Pro Max (430×932), iPhone 15 (393×852), iPhone SE (375×667), Android (360×780), tableta (768×1024) y laptop (1366×768). En teléfonos chicos la bitácora y las lecturas completas pasan a *Guía · Diagnóstico*.
+6. **Arreglos de la plataforma:** el selector de controles es una cuadrícula 2×3 en el teléfono; la barra de CONTROL (Controles · Unidad · Monitoreo · Menú) se ve igual en todos los controles y en laptop siempre muestra su texto; en Demon · Voz la barra ya no queda recorrida a la izquierda y los botones se leen sobre el fondo plateado.
+7. El ESP32 deberá tener su propio watchdog (detener motores si deja de recibir avisos), porque la página no garantiza la detención.
 
 ---
 © 2026 Juan Moisés Gómez Aispuro · No. de control 22200930 · Ingeniería en Sistemas Computacionales · Tecnológico Nacional de México campus Pachuca

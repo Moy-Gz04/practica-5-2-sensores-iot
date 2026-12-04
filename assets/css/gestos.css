@@ -1,0 +1,130 @@
+/* =========================================================
+   Gestos · Cámara (Práctica 5.1) — mismo lenguaje visual que CONTROL:
+   negro · plateado · azul rey; LCD y ALTO reutilizan las clases del control.
+   ========================================================= */
+
+/* Tarjeta del selector */
+.mini-gestos { background: linear-gradient(160deg, #1B2333, #06080D); border-radius: 18px; box-shadow: 0 0 22px rgba(91, 134, 255, .28), inset 0 1px 0 rgba(255, 255, 255, .12); }
+.mini-gestos .marco { position: absolute; inset: 16px 22px; border: 2px dashed rgba(169, 193, 255, .35); border-radius: 12px; }
+.mini-gestos .mano {
+  position: absolute; top: 34px; left: 34%; width: 34px; height: 46px; transform: translateX(-50%) rotate(-8deg);
+  border-radius: 12px 12px 16px 16px; background: radial-gradient(circle, var(--azul-claro) 0 2px, transparent 3px) 0 0 / 9px 9px;
+  box-shadow: 0 0 0 2px var(--azul-claro), 0 0 16px rgba(91, 134, 255, .6);
+}
+.mini-gestos .mano.d { left: 66%; transform: translateX(-50%) rotate(8deg); box-shadow: 0 0 0 2px var(--plata-2), 0 0 16px rgba(201, 206, 215, .45); background: radial-gradient(circle, var(--plata-1) 0 2px, transparent 3px) 0 0 / 9px 9px; }
+
+/* La escena solo existe en modo gestos; oculta el control y la barra de voz */
+.gestos-escena { display: none; }
+body[data-control="gestos"] #remoto,
+body[data-control="gestos"] #voz-barra,
+body[data-control="gestos"] .robot-escena,
+body[data-control="gestos"] [data-accion="girar"] { display: none !important; }
+body[data-control="gestos"] .gestos-escena {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: clamp(14px, 2vw, 24px);
+  width: min(1180px, 100%); margin: 18px auto 0; align-items: start;
+}
+
+.gx-camara {
+  position: relative; aspect-ratio: 16 / 9; width: 100%; border-radius: 22px; overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, #10172A, var(--negro));
+  box-shadow: 0 0 0 2px var(--plata-3), 0 0 0 6px var(--negro-3), var(--brillo);
+}
+.gx-camara video, .gx-camara canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.gx-camara video.espejo { transform: scaleX(-1); }
+.gx-aviso { position: absolute; inset: 0; display: grid; place-content: center; gap: 8px; padding: 24px; text-align: center; color: var(--plata-3); font-size: 13px; }
+.gx-aviso b { font: 700 15px var(--display); letter-spacing: .14em; color: var(--plata-1); }
+
+.gx-panel {
+  display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 24px;
+  background: linear-gradient(160deg, #1B2130, #0A0D14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 0 1px rgba(201, 206, 215, .18), 0 20px 50px rgba(0, 0, 0, .55);
+}
+.gx-lcd { align-self: stretch; }
+.gx-lecturas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.gx-lecturas div { min-width: 0; padding: 8px 10px; border-radius: 12px; background: var(--negro-2); box-shadow: inset 0 0 0 1px rgba(201, 206, 215, .12); }
+.gx-lecturas dt { font: 600 10px var(--cuerpo); letter-spacing: .08em; text-transform: uppercase; color: var(--plata-4); }
+.gx-lecturas dd { margin: 2px 0 0; font: 700 12px var(--mono); color: var(--plata-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gx-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gx-botones button { min-height: 40px; font-size: 13px; }
+.gx-botones [aria-pressed="true"]#gx-btn-armar { background: var(--azul); color: #fff; border-color: var(--azul-claro); box-shadow: 0 0 18px rgba(91, 134, 255, .6); }
+.gx-alto-fila { display: flex; align-items: center; gap: 16px; padding: 6px 4px; }
+.gx-alto-fila .alto { flex: none; width: 84px; }
+.gx-nota { margin: 0; font-size: 12px; color: var(--plata-3); }
+.gx-leyenda summary { cursor: pointer; font: 700 11px var(--display); letter-spacing: .14em; color: var(--plata-2); }
+.gx-leyenda table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 12px; }
+.gx-leyenda th { text-align: left; color: var(--plata-4); font-weight: 600; padding: 2px 4px; border-bottom: 1px solid rgba(201, 206, 215, .15); }
+.gx-leyenda td { padding: 2px 4px; color: var(--plata-2); }
+.gx-leyenda tr.activo td { color: #fff; background: rgba(34, 80, 217, .35); }
+.gx-leyenda td.falta { color: #FF8A8C; }
+.gx-consola { list-style: none; margin: 0; padding: 0; max-height: 132px; overflow: hidden; font: 500 11px/1.5 var(--mono); color: var(--plata-3); }
+.gx-consola li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gx-consola time { color: var(--plata-4); margin-right: 6px; }
+.gx-consola .ok { color: #7EE2A8; }
+.gx-consola .aviso { color: #FFD27A; }
+.gx-consola .error { color: #FF8A8C; }
+
+@media (max-width: 900px) {
+  body[data-control="gestos"] .gestos-escena { grid-template-columns: 1fr; margin-top: 10px; }
+}
+
+/* Igual que el modo Voz: en celular vertical se anula el giro horizontal del control */
+@media (orientation: portrait) and (max-width: 900px) {
+  body[data-control="gestos"][data-orient="h"] #pantalla-control .escena { position: relative; top: auto; left: auto; width: 100%; height: auto; min-height: 0; transform: none; padding: 4px 2px; gap: 14px; }
+  body[data-control="gestos"][data-orient="h"] .chip span { display: inline; }
+}
+body[data-control="gestos"] .ayuda { display: none !important; }
+@media (orientation: portrait) and (max-width: 900px) {
+  body[data-control="gestos"] #pantalla-control .escena { padding: 6px 10px 14px !important; }
+  body[data-control="gestos"] #pantalla-control .barra { flex-wrap: wrap; justify-content: center; max-width: 100%; }
+}
+body[data-control="gestos"] #pantalla-control .barra { transform: none !important; }
+
+/* ---------- Guía de gestos (ventana) ---------- */
+.gx-btn-guia { min-height: 40px; font-size: 13px; }
+.gx-guia {
+  width: min(980px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: 24px; overflow: hidden;
+  color: var(--blanco); background: linear-gradient(160deg, #1B2130, #0A0D14);
+  box-shadow: 0 0 0 1px rgba(201, 206, 215, .2), 0 30px 80px rgba(0, 0, 0, .7), var(--brillo);
+}
+.gx-guia::backdrop { background: rgba(5, 7, 12, .75); backdrop-filter: blur(3px); }
+.gx-guia-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 20px 22px 10px; }
+.gx-guia-cab h2 { margin: 0; font: 700 20px var(--display); letter-spacing: .06em; }
+.gx-guia-cab p { margin: 4px 0 0; font-size: 13px; color: var(--plata-3); }
+.gx-guia-cab b { color: var(--azul-hielo); }
+.gx-guia-tabs { display: flex; gap: 8px; padding: 0 22px 12px; flex-wrap: wrap; }
+.gx-guia-tabs button {
+  padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(201, 206, 215, .22); background: var(--negro-2);
+  color: var(--plata-2); font: 700 11px var(--display); letter-spacing: .1em; text-transform: uppercase;
+}
+.gx-guia-tabs button[aria-selected="true"] { background: var(--azul); border-color: var(--azul-claro); color: #fff; box-shadow: 0 0 16px rgba(91, 134, 255, .5); }
+.gx-guia-cuerpo { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; padding: 4px 22px 22px; }
+.gx-guia-cuerpo[data-grupo="der"], .gx-guia-cuerpo[data-grupo="izq"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gx-guia-cuerpo[data-grupo="alto"] { grid-template-columns: minmax(220px, 280px) 1fr; align-items: start; }
+.gx-tarjeta {
+  display: grid; grid-template-columns: 96px 1fr; grid-template-rows: auto auto 1fr; column-gap: 12px; row-gap: 4px; align-items: start;
+  padding: 12px; border-radius: 16px; background: var(--negro-2); box-shadow: inset 0 0 0 1px rgba(201, 206, 215, .12);
+  transition: box-shadow .15s, background .15s;
+}
+.gx-guia-cuerpo[data-grupo="alto"] .gx-tarjeta { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+.gx-tarjeta img { grid-row: 1 / span 3; width: 96px; height: 96px; border-radius: 14px; }
+.gx-guia-cuerpo[data-grupo="alto"] .gx-tarjeta img { grid-row: auto; width: 132px; height: 132px; }
+.gx-tarjeta h3 { margin: 0; font: 700 13px var(--display); letter-spacing: .04em; color: var(--plata-1); }
+.gx-cmd { justify-self: start; padding: 2px 8px; border-radius: 999px; font: 700 10px var(--mono); color: var(--azul-hielo); background: rgba(34, 80, 217, .22); box-shadow: inset 0 0 0 1px rgba(91, 134, 255, .45); }
+.gx-guia-cuerpo[data-grupo="alto"] .gx-cmd { justify-self: center; }
+.gx-guia-cuerpo[data-grupo="alto"] .gx-cmd { color: #FFD6D7; background: rgba(229, 56, 59, .22); box-shadow: inset 0 0 0 1px rgba(229, 56, 59, .6); }
+.gx-cmd.falta { color: #FF8A8C; background: rgba(229, 56, 59, .15); }
+.gx-tarjeta p { margin: 0; font-size: 12px; line-height: 1.4; color: var(--plata-3); }
+.gx-tarjeta.activa { background: rgba(34, 80, 217, .25); box-shadow: inset 0 0 0 2px var(--azul-claro), 0 0 22px rgba(91, 134, 255, .45); }
+.gx-consejos { margin: 0; padding: 14px 16px 14px 32px; border-radius: 16px; background: var(--negro-2); box-shadow: inset 0 0 0 1px rgba(201, 206, 215, .12); display: grid; gap: 8px; font-size: 13px; color: var(--plata-2); }
+.gx-consejos li::marker { color: var(--azul-claro); }
+
+@media (max-width: 760px) {
+  .gx-guia-cuerpo, .gx-guia-cuerpo[data-grupo="der"], .gx-guia-cuerpo[data-grupo="alto"] { grid-template-columns: 1fr 1fr; gap: 8px; padding: 4px 14px 14px; }
+  .gx-guia-cab, .gx-guia-tabs { padding-left: 14px; padding-right: 14px; }
+  .gx-tarjeta, .gx-guia-cuerpo .gx-tarjeta { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 8px; }
+  .gx-tarjeta img, .gx-guia-cuerpo .gx-tarjeta img { grid-row: auto; width: 76px; height: 76px; }
+  .gx-tarjeta p { font-size: 11px; }
+  .gx-cmd { justify-self: center; }
+  .gx-consejos { grid-column: 1 / -1; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .gx-tarjeta { transition: none; } }

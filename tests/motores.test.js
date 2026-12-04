@@ -1,9 +1,9 @@
 // Pruebas unitarias con muestras sintéticas (node --test). No necesitan navegador, red ni teléfono.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../js/config.js';
-import * as O from '../js/orientation-engine.js';
-import * as S from '../js/shake-engine.js';
+import { CONFIG } from '../assets/js/sensores/config.js';
+import * as O from '../assets/js/sensores/orientation-engine.js';
+import * as S from '../assets/js/sensores/shake-engine.js';
 
 const OR = CONFIG.ORIENTACION;
 const cal = { alpha: 0, beta: 30, gamma: 0 };

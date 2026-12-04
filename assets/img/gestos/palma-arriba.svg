@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-labelledby="titulo">
+  <title id="titulo">Mano izquierda con la palma hacia arriba</title>
+  <rect x="0.75" y="0.75" width="238.5" height="238.5" rx="22" fill="#0D1119" stroke="rgba(201,206,215,.18)" stroke-width="1.5"/>
+  <text x="20" y="32" font-family="Orbitron, Segoe UI, sans-serif" font-size="11" letter-spacing="2" fill="#9AA1AD">MANO IZQ</text>
+  <g stroke="#5B86FF" stroke-width="5" stroke-linecap="round">
+    <line x1="102" y1="200" x2="122" y2="184"/>
+    <line x1="122" y1="184" x2="138" y2="172"/>
+    <line x1="138" y1="172" x2="154" y2="162.4"/>
+    <line x1="154" y1="162.4" x2="174" y2="152"/>
+    <line x1="102" y1="200" x2="126" y2="124"/>
+    <line x1="126" y1="124" x2="126" y2="92"/>
+    <line x1="126" y1="92" x2="126" y2="72"/>
+    <line x1="126" y1="72" x2="126" y2="56"/>
+    <line x1="126" y1="124" x2="102" y2="120"/>
+    <line x1="102" y1="120" x2="102" y2="88"/>
+    <line x1="102" y1="88" x2="102" y2="68"/>
+    <line x1="102" y1="68" x2="102" y2="52"/>
+    <line x1="102" y1="120" x2="82" y2="124"/>
+    <line x1="82" y1="124" x2="82" y2="92"/>
+    <line x1="82" y1="92" x2="82" y2="72"/>
+    <line x1="82" y1="72" x2="82" y2="56"/>
+    <line x1="82" y1="124" x2="66" y2="132"/>
+    <line x1="102" y1="200" x2="66" y2="132"/>
+    <line x1="66" y1="132" x2="66" y2="100"/>
+    <line x1="66" y1="100" x2="66" y2="80"/>
+    <line x1="66" y1="80" x2="66" y2="64"/>
+  </g>
+  <g>
+    <circle cx="102" cy="200" r="8" fill="#A9C1FF"/>
+    <circle cx="122" cy="184" r="5.5" fill="#5B86FF"/>
+    <circle cx="138" cy="172" r="5.5" fill="#5B86FF"/>
+    <circle cx="154" cy="162.4" r="5.5" fill="#5B86FF"/>
+    <circle cx="174" cy="152" r="5.5" fill="#5B86FF"/>
+    <circle cx="126" cy="124" r="5.5" fill="#5B86FF"/>
+    <circle cx="126" cy="92" r="5.5" fill="#5B86FF"/>
+    <circle cx="126" cy="72" r="5.5" fill="#5B86FF"/>
+    <circle cx="126" cy="56" r="5.5" fill="#5B86FF"/>
+    <circle cx="102" cy="120" r="5.5" fill="#A9C1FF"/>
+    <circle cx="102" cy="88" r="5.5" fill="#5B86FF"/>
+    <circle cx="102" cy="68" r="5.5" fill="#5B86FF"/>
+    <circle cx="102" cy="52" r="5.5" fill="#5B86FF"/>
+    <circle cx="82" cy="124" r="5.5" fill="#5B86FF"/>
+    <circle cx="82" cy="92" r="5.5" fill="#5B86FF"/>
+    <circle cx="82" cy="72" r="5.5" fill="#5B86FF"/>
+    <circle cx="82" cy="56" r="5.5" fill="#5B86FF"/>
+    <circle cx="66" cy="132" r="5.5" fill="#5B86FF"/>
+    <circle cx="66" cy="100" r="5.5" fill="#5B86FF"/>
+    <circle cx="66" cy="80" r="5.5" fill="#5B86FF"/>
+    <circle cx="66" cy="64" r="5.5" fill="#5B86FF"/>
+  </g>
+  <g stroke="#5B86FF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.9">
+    <path d="M 192 158 V 94 M 184 106 L 192 94 L 200 106"/>
+  </g>
+  <text x="120" y="224" text-anchor="middle" font-family="Orbitron, Segoe UI, sans-serif" font-size="11" letter-spacing="1" fill="#5B86FF" opacity="0.9">AVANZAR</text>
+</svg>

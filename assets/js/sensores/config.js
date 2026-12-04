@@ -1,15 +1,8 @@
-// Configuración única de la práctica 5.2 (sin secretos: no hay claves de AWS, RDS ni X-API-Key).
-// Contratos tomados del backend real (Swagger: https://13-218-5-111.sslip.io/docs), verificados el 2026-12-03.
+// Configuración del módulo de sensores (práctica 5.2). URL de la API, WSS, sesión y tiempos de red
+// son los de la plataforma CONTROL (assets/js/config.js): aquí solo van umbrales y el mapa gesto → comando.
 export const CONFIG = Object.freeze({
-  API_BASE: 'https://13-218-5-111.sslip.io',     // FastAPI en AWS EC2 (HTTPS). El WSS usa el mismo host.
-  SWAGGER: '/docs',
   ORIGEN: 'SENSORES-5.2',                        // origen con el que se registran los movimientos (invitado: el backend pone INVITADO)
-  ID_MODELO_PRUEBA: 1,                           // modelo público "Excavadora IoT" para la prueba de invitado
-  TIEMPO_LIMITE_MS: 8000,                        // timeout de cada petición REST
-  REVISAR_CADA_MS: 20000,                        // indicadores API / RDS
-
-  WS: Object.freeze({ PING_MS: 25000, REINTENTOS: 6, ESPERA_BASE_MS: 1000, ESPERA_MAX_MS: 16000 }),
-
+  CORRELACION_MS: 5000,                          // ventana para relacionar solicitud ↔ evento WSS
   SENSORES: Object.freeze({
     DATO_VIEJO_MS: 500,          // una muestra más vieja que esto ya no sirve para mandar
     SIN_DATOS_MS: 1500,          // si al activar no llega nada válido en este tiempo: sensor no disponible

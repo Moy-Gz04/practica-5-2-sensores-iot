@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-labelledby="titulo">
+  <title id="titulo">Mano derecha con el índice hacia arriba</title>
+  <rect x="0.75" y="0.75" width="238.5" height="238.5" rx="22" fill="#0D1119" stroke="rgba(201,206,215,.18)" stroke-width="1.5"/>
+  <text x="20" y="32" font-family="Orbitron, Segoe UI, sans-serif" font-size="11" letter-spacing="2" fill="#9AA1AD">MANO DER</text>
+  <g stroke="#EEF0F4" stroke-width="5" stroke-linecap="round">
+    <line x1="120" y1="198" x2="100" y2="182"/>
+    <line x1="100" y1="182" x2="84" y2="170"/>
+    <line x1="84" y1="170" x2="96" y2="154"/>
+    <line x1="96" y1="154" x2="104" y2="138"/>
+    <line x1="120" y1="198" x2="96" y2="122"/>
+    <line x1="96" y1="122" x2="96" y2="90"/>
+    <line x1="96" y1="90" x2="96" y2="70"/>
+    <line x1="96" y1="70" x2="96" y2="54"/>
+    <line x1="96" y1="122" x2="120" y2="118"/>
+    <line x1="120" y1="118" x2="120" y2="90"/>
+    <line x1="120" y1="90" x2="120" y2="106"/>
+    <line x1="120" y1="106" x2="120" y2="114"/>
+    <line x1="120" y1="118" x2="140" y2="122"/>
+    <line x1="140" y1="122" x2="140" y2="94"/>
+    <line x1="140" y1="94" x2="140" y2="110"/>
+    <line x1="140" y1="110" x2="140" y2="118"/>
+    <line x1="140" y1="122" x2="156" y2="130"/>
+    <line x1="120" y1="198" x2="156" y2="130"/>
+    <line x1="156" y1="130" x2="156" y2="102"/>
+    <line x1="156" y1="102" x2="156" y2="118"/>
+    <line x1="156" y1="118" x2="156" y2="126"/>
+  </g>
+  <g>
+    <circle cx="120" cy="198" r="8" fill="#A9C1FF"/>
+    <circle cx="100" cy="182" r="5.5" fill="#EEF0F4"/>
+    <circle cx="84" cy="170" r="5.5" fill="#EEF0F4"/>
+    <circle cx="96" cy="154" r="5.5" fill="#EEF0F4"/>
+    <circle cx="104" cy="138" r="5.5" fill="#EEF0F4"/>
+    <circle cx="96" cy="122" r="5.5" fill="#EEF0F4"/>
+    <circle cx="96" cy="90" r="5.5" fill="#EEF0F4"/>
+    <circle cx="96" cy="70" r="5.5" fill="#EEF0F4"/>
+    <circle cx="96" cy="54" r="5.5" fill="#EEF0F4"/>
+    <circle cx="120" cy="118" r="5.5" fill="#A9C1FF"/>
+    <circle cx="120" cy="90" r="5.5" fill="#EEF0F4"/>
+    <circle cx="120" cy="106" r="5.5" fill="#EEF0F4"/>
+    <circle cx="120" cy="114" r="5.5" fill="#EEF0F4"/>
+    <circle cx="140" cy="122" r="5.5" fill="#EEF0F4"/>
+    <circle cx="140" cy="94" r="5.5" fill="#EEF0F4"/>
+    <circle cx="140" cy="110" r="5.5" fill="#EEF0F4"/>
+    <circle cx="140" cy="118" r="5.5" fill="#EEF0F4"/>
+    <circle cx="156" cy="130" r="5.5" fill="#EEF0F4"/>
+    <circle cx="156" cy="102" r="5.5" fill="#EEF0F4"/>
+    <circle cx="156" cy="118" r="5.5" fill="#EEF0F4"/>
+    <circle cx="156" cy="126" r="5.5" fill="#EEF0F4"/>
+  </g>
+  <g stroke="#5B86FF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.9">
+    <path d="M 174 158 V 94 M 166 106 L 174 94 L 182 106"/>
+  </g>
+</svg>

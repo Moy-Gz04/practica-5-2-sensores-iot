@@ -1,8 +1,8 @@
 // Pruebas del controlador de comandos con reloj y adaptador falsos (deterministas, sin red).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../js/config.js';
-import { crearControlador } from '../js/command-controller.js';
+import { CONFIG } from '../assets/js/sensores/config.js';
+import { crearControlador } from '../assets/js/sensores/command-controller.js';
 
 const cfg = { ...CONFIG.CONTROL, PULSO_MS: CONFIG.SACUDIDA.PULSO_MS };
 

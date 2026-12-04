@@ -50,11 +50,12 @@ export function crearControlador({ config, gestos, adaptador, reloj = relojSiste
 
   function despachar(nombre, modo) {
     const gen = st.gen, id = ++seq, t0 = reloj.ahora();
+    const adaptadorUsado = ad;                    // fijo al despachar: cambiar de modo no desvía una orden ya pedida
     st.ultimoSolicitado = nombre;
     enVuelo++;
     emitir('solicitud', { id, nombre, modo });
     Promise.resolve()
-      .then(() => ad.enviar(nombre, modo))
+      .then(() => adaptadorUsado.enviar(nombre, modo))
       .then((resultado) => {
         enVuelo--;
         const ms = Math.round(reloj.ahora() - t0);
