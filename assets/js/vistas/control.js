@@ -145,6 +145,7 @@ export function iniciarControl() {
   // ---------- Envío de órdenes ----------
   async function enviar(nombre, modo) {
     const c = st.comandos.get(nombre); if (!c) return null;
+    if (OPUESTO[nombre]) { voz.ultimoMov = nombre; voz.ultimoSeg = 0; }   // para "al revés" / "regrésate" en Demon
     // Por el WebSocket ya abierto: sin el costo de una petición HTTPS, la orden llega antes al vehículo.
     // Resuelve cuando vuelve el evento "movimiento" (o a los 3 s), para que el "soltar" del gamepad vaya después.
     if (socket.enviar({ accion: 'mover', id_comando: c.id_comando, origen: origen(), modo })) {
@@ -411,7 +412,7 @@ export function iniciarControl() {
     return enviar(comando, modo);
   }
   const voz = { activa: false, rec: null, turno: 0, ultimaInmediata: '', ultimaInmediataEn: 0,
-    conVoz: guardado('ctl.vozSimon') !== 'no', hablando: false, silencioHasta: 0 };
+    conVoz: guardado('ctl.vozSimon') !== 'no', hablando: false, silencioHasta: 0, ultimoMov: '', ultimoSeg: 0 };
 
   function textoVoz(t, clase = '') {
     const e = $('#voz-texto'); e.textContent = t; e.className = clase;
@@ -499,16 +500,29 @@ export function iniciarControl() {
   }
   const escuchandoseASiMismo = () => voz.hablando || Date.now() < voz.silencioHasta;
 
+  // Pares contrarios: "ve al lado opuesto de adelante" = RETROCEDER; "ahora al rev\u00e9s" = contrario del \u00faltimo movimiento
+  const OPUESTO = { AVANZAR: 'RETROCEDER', RETROCEDER: 'AVANZAR', GIRAR_IZQUIERDA: 'GIRAR_DERECHA', GIRAR_DERECHA: 'GIRAR_IZQUIERDA',
+    SUBIR_BRAZO: 'BAJAR_BRAZO', BAJAR_BRAZO: 'SUBIR_BRAZO', ROTAR_IZQUIERDA: 'ROTAR_DERECHA', ROTAR_DERECHA: 'ROTAR_IZQUIERDA' };
+  const PIDE_CONTRARIO = /(opuest|contrari|al reves|inverso|invierte|otro lado|deshaz|regresate)/;
+
   function interpretarLocal(t) {      // respaldo si el servidor no tiene Gemini o no responde
     const n = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const reglas = [
-      [/^(alto|para|frena|detente|quieto|stop)\b|\b(alto|frena|detente|stop)\b/, 'DETENER'], [/(adelante|avanza)/, 'AVANZAR'], [/(atras|retrocede|reversa)/, 'RETROCEDER'],
-      [/(sube|levanta).*(brazo|pala)|(brazo|pala).*(arriba|sube)/, 'SUBIR_BRAZO'], [/(baja).*(brazo|pala)|(brazo|pala).*(abajo|baja)/, 'BAJAR_BRAZO'],
+      [/^(alto|para|frena|detente|quieto|stop)\b(?!\s+(atras|adelante|enfrente|arriba|abajo|la izq|la der))|\b(alto|frena|detente|stop)\b|\bno (avances|te muevas|sigas)\b/, 'DETENER'],
+      [/(adelante|avanza|enfrente|al frente)/, 'AVANZAR'], [/(atras|retrocede|reversa|regresa\b)/, 'RETROCEDER'],
+      [/(sube|subir|levanta).*(brazo|pala)|(brazo|pala).*(arriba|sube)/, 'SUBIR_BRAZO'], [/(baja).*(brazo|pala)|(brazo|pala).*(abajo|baja)/, 'BAJAR_BRAZO'],
       [/(cabina|torre|rota).*izquierda/, 'ROTAR_IZQUIERDA'], [/(cabina|torre|rota).*derecha/, 'ROTAR_DERECHA'],
       [/izquierda/, 'GIRAR_IZQUIERDA'], [/derecha/, 'GIRAR_DERECHA'], [/(luz|luces)/, 'LUCES'], [/(claxon|sonido|pita)/, 'SONIDO'],
       [/(encend|enciend|prend|apag)/, 'ENCENDER'], [/demo/, 'DEMO_FISICA'],
     ];
+    const contrario = PIDE_CONTRARIO.test(n);
     const r = reglas.find(([re]) => re.test(n));
+    if (contrario) {
+      // "lo opuesto de adelante" -> RETROCEDER; "ahora al revés" (sin decir de qué) -> contrario del último movimiento
+      const base = r && OPUESTO[r[1]] ? r[1] : voz.ultimoMov;
+      if (OPUESTO[base]) return [{ comando: OPUESTO[base], segundos: 0 }];
+      return /regresate/.test(n) ? [{ comando: 'RETROCEDER', segundos: 0 }] : [];
+    }
     return r ? [{ comando: r[1], segundos: 0 }] : [];
   }
 
@@ -518,6 +532,7 @@ export function iniciarControl() {
       if (!st.comandos.has(a.comando)) continue;
       robotMueve(a.comando, !voz.conRespuesta);
       await ordenVoz(a.comando, FUNCIONES_TOQUE.has(a.comando) ? 'toque' : 'continuo');
+      if (OPUESTO[a.comando]) voz.ultimoSeg = a.segundos || 0;   // "regresa por donde viniste" usa la misma duración
       if (a.segundos > 0 && a.comando !== 'DETENER') {
         await dormir(a.segundos * 1000);
         if (turno === voz.turno) { robot('feliz'); await enviar('DETENER', 'toque'); }
@@ -531,9 +546,14 @@ export function iniciarControl() {
   const esCompuesta = (t) => /\b(y|luego|despues|después|segundo|segundos|poquito|rato|veces|mientras)\b|\d/i.test(t);
 
   // Se llama con cada pedazo que va reconociendo el navegador, antes de que termines de hablar
-  function ordenInmediata(texto) {
+  function ordenInmediata(texto, final = false) {
     if (esPresentacion(texto) || esSaludo(texto)) return false;
     if (esCompuesta(texto) || texto.split(/\s+/).length > 4) return false;
+    const n = texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    // "lo opuesto…" a medio decir todavía no dice de qué: se espera a la frase completa
+    if (PIDE_CONTRARIO.test(n) && !final) return false;
+    // "no vayas adelante": la negación la resuelve Gemini (aquí solo "no avances" = alto)
+    if (/\bno\b/.test(n) && !/\bno (avances|te muevas|sigas)\b/.test(n)) return false;
     const [a] = interpretarLocal(texto);
     if (!a || !st.comandos.has(a.comando)) return false;
     if (a.comando === voz.ultimaInmediata && Date.now() - voz.ultimaInmediataEn < 2500) return true;  // ya se mandó
@@ -556,7 +576,7 @@ export function iniciarControl() {
       return;
     }
     if (esPresentacion(texto)) { voz.turno++; robot('feliz'); textoVoz('¡Hola! Soy Demon 🤖', 'ok'); hablar(PRESENTACION); return; }
-    if (ordenInmediata(texto)) return;                    // ya se ejecutó sin esperar a Gemini
+    if (ordenInmediata(texto, true)) return;              // ya se ejecutó sin esperar a Gemini
     const turno = ++voz.turno;
     textoVoz(`“${texto}” · pensando…`);
     if (/\b(alto|para|frena|detente|quieto|stop)\b/i.test(texto) && texto.split(/\s+/).length <= 3) {
@@ -564,7 +584,7 @@ export function iniciarControl() {
     }
     let acciones, respuesta;
     try {
-      const r = await post(rutas.voz(), { texto });
+      const r = await post(rutas.voz(), { texto, ultimo: voz.ultimoMov || null, ultimo_segundos: voz.ultimoSeg || null });
       acciones = r.acciones; respuesta = r.respuesta;
     } catch (e) {
       acciones = interpretarLocal(texto); respuesta = acciones.length ? bonito(acciones[0].comando) + ' (sin Gemini)' : '';
