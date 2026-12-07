@@ -4,8 +4,8 @@ Control de la **excavadora IoT** con el **giroscopio y el acelerómetro del tel�
 
 - **Aplicación publicada (Vercel):** https://sensores-iot-gomez-aispuro.vercel.app → *Elige tu control › Sensores · Teléfono*
 - **Repositorio:** https://github.com/Moy-Gz04/practica-5-2-sensores-iot (cada push a `main` redespliega en Vercel)
-- **API (HTTPS):** https://13-218-5-111.sslip.io · Swagger: https://13-218-5-111.sslip.io/docs
-- **WSS:** `wss://13-218-5-111.sslip.io/ws/vehiculos/{id}?token=<Bearer>` (una sola conexión por pestaña, compartida por todas las vistas)
+- **API (HTTPS):** https://32-194-96-99.sslip.io · Swagger: https://32-194-96-99.sslip.io/docs
+- **WSS:** `wss://32-194-96-99.sslip.io/ws/vehiculos/{id}?token=<Bearer>` (una sola conexión por pestaña, compartida por todas las vistas)
 - No se modificaron el repositorio de la 5.1, el de CONTROL, el backend ni RDS (solo se autorizó el origen de Vercel en `CORS_ORIGENES`). **No se conecta hardware**: la validación termina en el evento WSS.
 
 ## Arquitectura y flujo
@@ -159,7 +159,7 @@ Proyecto estático (sin build): *Add New → Project → Import* `Moy-Gz04/pract
 ## Verificación con un cliente WSS independiente (Postman)
 
 1. Inicia sesión en Swagger (`POST /auth/login`, o `POST /publico/prueba` con `{"id_modelo": 1}`) y copia el `token`.
-2. Postman → *New → WebSocket* → `wss://13-218-5-111.sslip.io/ws/vehiculos/<id>?token=<token>` → *Connect*. Llega `estado_actual` (con `conectado: false` si el vehículo físico está desconectado).
+2. Postman → *New → WebSocket* → `wss://32-194-96-99.sslip.io/ws/vehiculos/<id>?token=<token>` → *Connect*. Llega `estado_actual` (con `conectado: false` si el vehículo físico está desconectado).
 3. En la app (modo AWS, armado) haz cada gesto. En Postman debe aparecer un evento `movimiento` por transición, con `id_comando`, `comando`, `codigo`, `origen`, `modo` y `timestamp`. En las sacudidas debe llegar también el `DETENER` 500 ms después.
 4. Compara vehículo, código, id y hora con la tarjeta *Última respuesta HTTP* y la consola de la app (que muestra la correlación solicitud ↔ evento en ms).
 5. Un evento `movimiento` es la **notificación del backend**, no una confirmación del dispositivo. Ningún campo de la app afirma movimiento físico.

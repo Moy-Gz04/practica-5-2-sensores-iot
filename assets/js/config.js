@@ -2,7 +2,7 @@
 // 4.3: ya NO contiene la X-API-Key. Cada persona inicia sesión y el navegador solo guarda su token temporal
 // (sessionStorage). Credenciales de AWS, RDS y la clave de servicio viven únicamente en el servidor.
 export const CONFIG = Object.freeze({
-  API_BASE: 'https://13-218-5-111.sslip.io',   // API FastAPI en AWS (HTTPS); el WebSocket usa wss:// del mismo host
+  API_BASE: 'https://32-194-96-99.sslip.io',   // API FastAPI en AWS (HTTPS); el WebSocket usa wss:// del mismo host
   ORIGEN: 'WEB-CONTROL',                        // nombre con el que se registran los movimientos
   SALUD_API: '/salud',                          // disponibilidad del servidor de AWS
   SALUD_RDS: '/salud/rds',                      // diagnóstico seguro de Amazon RDS (lo ejecuta el backend)
