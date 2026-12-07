@@ -412,11 +412,18 @@ export function iniciarControl() {
     return enviar(comando, modo);
   }
   const voz = { activa: false, rec: null, turno: 0, ultimaInmediata: '', ultimaInmediataEn: 0,
-    conVoz: guardado('ctl.vozSimon') !== 'no', hablando: false, silencioHasta: 0, ultimoMov: '', ultimoSeg: 0 };
+    conVoz: guardado('ctl.vozSimon') !== 'no', hablando: false, silencioHasta: 0, ultimoMov: '', ultimoSeg: 0, historial: [] };
+  // Plática reciente (lo que dijo el operador, lo que contestó Demon y lo que hizo la máquina):
+  // Gemini la usa para entender "otra vez", "lo mismo pero más tiempo", "¿y ahora?"…
+  function recordar(operador, demon, acciones = []) {
+    voz.historial.push({ operador: operador.slice(0, 300), demon: (demon || '').slice(0, 300),
+      acciones: acciones.map(a => a.segundos ? `${a.comando} ${a.segundos}s` : a.comando).join(', ').slice(0, 400) });
+    if (voz.historial.length > 6) voz.historial.shift();
+  }
 
   function textoVoz(t, clase = '') {
     const e = $('#voz-texto'); e.textContent = t; e.className = clase;
-    const g = $('#robot-dice'); if (g) { g.textContent = t; g.className = clase; }
+    const g = $('#robot-dice'); if (g) { g.textContent = t; g.className = clase; g.classList.toggle('largo', t.length > 70); }
     if (clase === 'parcial') robot('escucha');
     else if (clase === 'mal') robot('confundido');
     else if (/pensando/.test(t)) robot('piensa');
@@ -562,6 +569,7 @@ export function iniciarControl() {
     robotMueve(a.comando);
     ordenVoz(a.comando, FUNCIONES_TOQUE.has(a.comando) || a.comando === 'DETENER' ? 'toque' : 'continuo');
     textoVoz(a.comando === 'DETENER' ? 'Alto ✋' : bonito(a.comando), 'ok');
+    if (final) recordar(texto, bonito(a.comando), [a]);
     $('#lcd-info').textContent = ('VOZ ' + a.comando).slice(0, 14);
     return true;
   }
@@ -582,19 +590,26 @@ export function iniciarControl() {
     if (/\b(alto|para|frena|detente|quieto|stop)\b/i.test(texto) && texto.split(/\s+/).length <= 3) {
       await enviar('DETENER', 'toque'); textoVoz('Alto ✋'); return;
     }
-    let acciones, respuesta;
+    let acciones, respuesta, sinGemini = false;
     try {
-      const r = await post(rutas.voz(), { texto, ultimo: voz.ultimoMov || null, ultimo_segundos: voz.ultimoSeg || null });
-      acciones = r.acciones; respuesta = r.respuesta;
+      const r = await post(rutas.voz(), { texto, ultimo: voz.ultimoMov || null, ultimo_segundos: voz.ultimoSeg || null,
+        historial: voz.historial });
+      acciones = (r.acciones || []).filter(a => st.comandos.has(a.comando)); respuesta = (r.respuesta || '').trim();
     } catch (e) {
+      sinGemini = true;
       acciones = interpretarLocal(texto); respuesta = acciones.length ? bonito(acciones[0].comando) + ' (sin Gemini)' : '';
       if (!acciones.length && (e.status === 503 || e.status === 502)) aviso(e.message, true);
     }
     if (turno !== voz.turno) return;
-    if (!acciones.length) { textoVoz(`No entendí: “${texto}”`, 'mal'); hablar('No te entendí, ¿me lo repites?'); return; }
+    if (!acciones.length && !respuesta) { textoVoz(`No entendí: “${texto}”`, 'mal'); hablar('No te entendí, ¿me lo repites?'); return; }
+    recordar(texto, respuesta, acciones);
+    if (!acciones.length) {                               // solo plática: Demon contesta y no se mueve
+      robot('feliz'); textoVoz(respuesta, 'ok'); hablar(respuesta); return;
+    }
     textoVoz(respuesta || acciones.map(a => bonito(a.comando)).join(' → '), 'ok');
-    voz.conRespuesta = true;                              // una sola confirmación para toda la secuencia
-    hablar(acciones.length === 1 && acciones[0].comando === 'DETENER' ? 'Okey, me detengo' : CONFIRMAR[Math.floor(Math.random() * CONFIRMAR.length)]);
+    voz.conRespuesta = true;                              // una sola respuesta para toda la secuencia
+    hablar(respuesta && !sinGemini ? respuesta
+      : acciones.length === 1 && acciones[0].comando === 'DETENER' ? 'Okey, me detengo' : CONFIRMAR[Math.floor(Math.random() * CONFIRMAR.length)]);
     $('#lcd-info').textContent = ('VOZ ' + acciones[0].comando).slice(0, 14);
     ejecutarAcciones(acciones, turno);
   }
