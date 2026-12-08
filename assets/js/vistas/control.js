@@ -412,7 +412,7 @@ export function iniciarControl() {
     return enviar(comando, modo);
   }
   const voz = { activa: false, rec: null, turno: 0, ultimaInmediata: '', ultimaInmediataEn: 0,
-    conVoz: guardado('ctl.vozSimon') !== 'no', hablando: false, silencioHasta: 0, ultimoMov: '', ultimoSeg: 0, historial: [] };
+    conVoz: guardado('ctl.vozSimon') !== 'no', hablando: false, silencioHasta: 0, ultimoMov: '', ultimoSeg: 0, historial: [], esperaT: null };
   // Plática reciente (lo que dijo el operador, lo que contestó Demon y lo que hizo la máquina):
   // Gemini la usa para entender "otra vez", "lo mismo pero más tiempo", "¿y ahora?"…
   function recordar(operador, demon, acciones = []) {
@@ -423,7 +423,7 @@ export function iniciarControl() {
 
   function textoVoz(t, clase = '') {
     const e = $('#voz-texto'); e.textContent = t; e.className = clase;
-    const g = $('#robot-dice'); if (g) { g.textContent = t; g.className = clase; g.classList.toggle('largo', t.length > 70); }
+    const g = $('#robot-dice'); if (g) { g.textContent = t; g.className = clase; }
     if (clase === 'parcial') robot('escucha');
     else if (clase === 'mal') robot('confundido');
     else if (/pensando/.test(t)) robot('piensa');
@@ -458,16 +458,6 @@ export function iniciarControl() {
   // y tome "avanzando" como una orden nueva.
   // Demon no narra cada movimiento: solo confirma, saluda y se presenta.
   const CONFIRMAR = ['Okey, lo haré', 'Enseguida', 'Va, lo hago', 'Claro que sí'];
-  const PRESENTACION = 'Hola, soy Demon, el asistente de voz de la excavadora. Puedo avanzar, girar, subir y bajar el brazo, '
-    + 'prender las luces y mucho más. Solo dime qué hacer y yo me encargo.';
-  // Rutina "saluda": se presenta mientras sube la pala.
-  // Los segundos de cada paso se ajustan aquí.
-  const RUTINA_SALUDO = [
-    { comando: 'SUBIR_BRAZO', segundos: 1.5 },
-  ];
-  const FRASE_SALUDO = 'Hola, soy Demon. Puedo moverme, ¡miraaa! Puedes decirme qué hacer.';
-  const esSaludo = (t) => /\b(saluda|saludo|saludar|salude|saludame|salúdame|di hola)\b/i.test(t);
-  const esPresentacion = (t) => /(presentate|preséntate|quien eres|quién eres|como te llamas|cómo te llamas|que puedes hacer|qué puedes hacer)/i.test(t);
   const sintesis = window.speechSynthesis;
   let vozSimon = null;
   function elegirVoz() {
@@ -533,63 +523,61 @@ export function iniciarControl() {
     return r ? [{ comando: r[1], segundos: 0 }] : [];
   }
 
+  // ---------- Plan visible: Demon enlista los pasos y marca en cuál va ----------
+  function pintarPlan(acciones) {
+    const ol = $('#robot-plan'); if (!ol) return;
+    ol.hidden = !acciones.length;
+    ol.classList.toggle('dos', acciones.length > 5);
+    ol.innerHTML = acciones.map((a, i) => `<li data-paso="${i}"><b>${i + 1}</b><span>${esc(bonito(a.comando))}</span>`
+      + `<em>${a.segundos > 0 ? `${a.segundos} s` : FUNCIONES_TOQUE.has(a.comando) || a.comando === 'DETENER' ? '' : 'sigue'}</em></li>`).join('');
+  }
+  function pasoPlan(i, estado) {
+    const li = $(`#robot-plan li[data-paso="${i}"]`); if (li) li.dataset.estado = estado;
+  }
+
   async function ejecutarAcciones(acciones, turno) {
-    for (const a of acciones) {
-      if (turno !== voz.turno) return;                       // llegó otra orden de voz: esta se cancela
-      if (!st.comandos.has(a.comando)) continue;
-      robotMueve(a.comando, !voz.conRespuesta);
+    for (const [i, a] of acciones.entries()) {
+      if (turno !== voz.turno) {                             // llegó otra orden o ALTO: lo que falta se cancela
+        for (let j = i; j < acciones.length; j++) pasoPlan(j, 'cancelado');
+        return;
+      }
+      pasoPlan(i, 'actual');
+      robotMueve(a.comando, false);
       await ordenVoz(a.comando, FUNCIONES_TOQUE.has(a.comando) ? 'toque' : 'continuo');
       if (OPUESTO[a.comando]) voz.ultimoSeg = a.segundos || 0;   // "regresa por donde viniste" usa la misma duración
       if (a.segundos > 0 && a.comando !== 'DETENER') {
         await dormir(a.segundos * 1000);
-        if (turno === voz.turno) { robot('feliz'); await enviar('DETENER', 'toque'); }
+        if (turno === voz.turno) await enviar('DETENER', 'toque');
+      } else if (i < acciones.length - 1) {
+        await dormir(400);                                   // luces, claxon…: un respiro antes del siguiente paso
       }
+      if (turno === voz.turno) pasoPlan(i, 'hecho');
     }
-    voz.conRespuesta = false;
+    if (turno === voz.turno) robot(voz.activa ? 'escucha' : 'reposo');
   }
 
-  // Frase compuesta o con tiempo ("dos segundos", "y luego") -> la interpreta Gemini.
-  // Frase simple ("avanza", "sube el brazo", "alto") -> se ejecuta al instante aquí mismo.
-  const esCompuesta = (t) => /\b(y|luego|despues|después|segundo|segundos|poquito|rato|veces|mientras)\b|\d/i.test(t);
+  // ---------- Escuchar sin adelantarse ----------
+  // El navegador va reconociendo la frase por pedazos. Demon NO actúa con los pedazos: junta todo lo que
+  // dices y, cuando te quedas callado ESPERA_MS, analiza la frase completa (Gemini) y arma el plan.
+  // Única excepción: "alto" / "detente" solo, que se obedece al instante por seguridad.
+  const ESPERA_MS = 1600;
+  const esAltoSolo = (t) => /^(alto|detente|frena|stop|para|quieto|alto alto)[.!¡ ]*$/i.test(t.trim());
 
-  // Se llama con cada pedazo que va reconociendo el navegador, antes de que termines de hablar
-  function ordenInmediata(texto, final = false) {
-    if (esPresentacion(texto) || esSaludo(texto)) return false;
-    if (esCompuesta(texto) || texto.split(/\s+/).length > 4) return false;
-    const n = texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-    // "lo opuesto…" a medio decir todavía no dice de qué: se espera a la frase completa
-    if (PIDE_CONTRARIO.test(n) && !final) return false;
-    // "no vayas adelante": la negación la resuelve Gemini (aquí solo "no avances" = alto)
-    if (/\bno\b/.test(n) && !/\bno (avances|te muevas|sigas)\b/.test(n)) return false;
-    const [a] = interpretarLocal(texto);
-    if (!a || !st.comandos.has(a.comando)) return false;
-    if (a.comando === voz.ultimaInmediata && Date.now() - voz.ultimaInmediataEn < 2500) return true;  // ya se mandó
-    voz.ultimaInmediata = a.comando; voz.ultimaInmediataEn = Date.now();
-    voz.turno++;
-    robotMueve(a.comando);
-    ordenVoz(a.comando, FUNCIONES_TOQUE.has(a.comando) || a.comando === 'DETENER' ? 'toque' : 'continuo');
-    textoVoz(a.comando === 'DETENER' ? 'Alto ✋' : bonito(a.comando), 'ok');
-    if (final) recordar(texto, bonito(a.comando), [a]);
-    $('#lcd-info').textContent = ('VOZ ' + a.comando).slice(0, 14);
-    return true;
+  function oyeVoz(t, clase = '') {
+    const e = $('#robot-oye'); if (e) { e.textContent = t; e.className = clase; }
+    const b = $('#voz-texto'); if (b && clase) { b.textContent = t; b.className = clase === 'final' ? 'ok' : clase; }
+  }
+  function barraEspera(activa) {
+    const b = $('#robot-espera'); if (!b) return;
+    b.classList.remove('corre'); void b.offsetWidth;          // reinicia la animación
+    if (activa) { b.style.setProperty('--espera', ESPERA_MS + 'ms'); b.classList.add('corre'); }
   }
 
   async function procesarVoz(texto) {
-    if (esSaludo(texto)) {
-      const turno = ++voz.turno;
-      robot('feliz'); textoVoz('¡Hola! Soy Demon 👋', 'ok');
-      voz.conRespuesta = true;                           // ya habló: no confirmar cada paso
-      hablar(FRASE_SALUDO);
-      ejecutarAcciones(RUTINA_SALUDO, turno);
-      return;
-    }
-    if (esPresentacion(texto)) { voz.turno++; robot('feliz'); textoVoz('¡Hola! Soy Demon 🤖', 'ok'); hablar(PRESENTACION); return; }
-    if (ordenInmediata(texto, true)) return;              // ya se ejecutó sin esperar a Gemini
     const turno = ++voz.turno;
-    textoVoz(`“${texto}” · pensando…`);
-    if (/\b(alto|para|frena|detente|quieto|stop)\b/i.test(texto) && texto.split(/\s+/).length <= 3) {
-      await enviar('DETENER', 'toque'); textoVoz('Alto ✋'); return;
-    }
+    oyeVoz(texto, 'final');
+    pintarPlan([]);
+    robot('piensa'); textoVoz('Analizando lo que me pediste…');
     let acciones, respuesta, sinGemini = false;
     try {
       const r = await post(rutas.voz(), { texto, ultimo: voz.ultimoMov || null, ultimo_segundos: voz.ultimoSeg || null,
@@ -601,43 +589,71 @@ export function iniciarControl() {
       if (!acciones.length && (e.status === 503 || e.status === 502)) aviso(e.message, true);
     }
     if (turno !== voz.turno) return;
-    if (!acciones.length && !respuesta) { textoVoz(`No entendí: “${texto}”`, 'mal'); hablar('No te entendí, ¿me lo repites?'); return; }
+    if (!acciones.length && !respuesta) { textoVoz('No te entendí, ¿me lo repites con otras palabras?', 'mal'); hablar('No te entendí, ¿me lo repites?'); return; }
     recordar(texto, respuesta, acciones);
+    pintarPlan(acciones);
     if (!acciones.length) {                               // solo plática: Demon contesta y no se mueve
       robot('feliz'); textoVoz(respuesta, 'ok'); hablar(respuesta); return;
     }
-    textoVoz(respuesta || acciones.map(a => bonito(a.comando)).join(' → '), 'ok');
-    voz.conRespuesta = true;                              // una sola respuesta para toda la secuencia
+    textoVoz(respuesta || 'Va, esto es lo que haré:', 'ok');
     hablar(respuesta && !sinGemini ? respuesta
       : acciones.length === 1 && acciones[0].comando === 'DETENER' ? 'Okey, me detengo' : CONFIRMAR[Math.floor(Math.random() * CONFIRMAR.length)]);
     $('#lcd-info').textContent = ('VOZ ' + acciones[0].comando).slice(0, 14);
-    ejecutarAcciones(acciones, turno);
+    await dormir(acciones.length > 1 ? 900 : 300);      // que alcances a ver el plan antes de que empiece
+    if (turno === voz.turno) ejecutarAcciones(acciones, turno);
   }
 
   function escuchar() {
     const rec = new Reconocedor();
     rec.lang = 'es-MX'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+    let desde = 0;                                       // los resultados antes de este índice ya se analizaron
+    let total = 0;
+    let texto = '';
+    const cerrarFrase = () => {
+      voz.esperaT = null; barraEspera(false);
+      const t = texto.trim(); texto = '';
+      desde = total;                                     // lo que llegue de esta frase ya no se vuelve a mandar
+      if (t) procesarVoz(t);
+    };
+    rec.onstart = () => { desde = 0; total = 0; texto = ''; };
     rec.onresult = (ev) => {
-      const r = ev.results[ev.results.length - 1];
-      const t = r[0].transcript.trim();
-      if (!t || escuchandoseASiMismo()) return;              // es la voz de Demon, no una orden
-      if (r.isFinal) procesarVoz(t);
-      else if (!ordenInmediata(t)) textoVoz(t + '…', 'parcial');
+      total = ev.results.length;
+      if (escuchandoseASiMismo()) { desde = total; return; }   // es la voz de Demon, no una orden
+      let t = '';
+      for (let i = desde; i < total; i++) t += ' ' + ev.results[i][0].transcript;
+      t = t.replace(/\s+/g, ' ').trim();
+      if (!t) return;
+      if (esAltoSolo(t)) {                               // seguridad: alto inmediato
+        clearTimeout(voz.esperaT); voz.esperaT = null; barraEspera(false);
+        texto = ''; desde = total;
+        voz.turno++; pintarPlan([]); robot('feliz'); oyeVoz(t, 'final'); textoVoz('Alto ✋', 'ok'); enviar('DETENER', 'toque');
+        return;
+      }
+      texto = t;
+      oyeVoz(t + '…', 'parcial');
+      robot('escucha');
+      clearTimeout(voz.esperaT);                         // sigues hablando: se reinicia la espera
+      voz.esperaT = setTimeout(cerrarFrase, ESPERA_MS);
+      barraEspera(true);
     };
     rec.onerror = (ev) => {
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { aviso('Permite el micrófono para usar la voz', true); apagarVoz(); }
     };
-    rec.onend = () => { if (voz.activa) setTimeout(() => { if (voz.activa) try { rec.start(); } catch { /* ya iniciado */ } }, 250); };
+    rec.onend = () => {
+      if (voz.esperaT) { clearTimeout(voz.esperaT); cerrarFrase(); }   // el navegador cortó: se analiza lo que había
+      if (voz.activa) setTimeout(() => { if (voz.activa) try { rec.start(); } catch { /* ya iniciado */ } }, 250);
+    };
     voz.rec = rec;
     rec.start();
   }
 
   function apagarVoz() {
     voz.activa = false; voz.turno++;
+    clearTimeout(voz.esperaT); voz.esperaT = null; barraEspera(false);
     try { voz.rec && voz.rec.stop(); } catch { /* ya detenido */ }
     voz.rec = null;
     $('#voz-barra').hidden = true;
-    robot('reposo'); textoVoz('En espera');
+    robot('reposo'); textoVoz('En espera'); oyeVoz('—');
     $$('[data-accion="voz"]').forEach(b => { b.setAttribute('aria-pressed', 'false'); b.classList.remove('activa'); });
   }
 
@@ -645,7 +661,7 @@ export function iniciarControl() {
     if (voz.activa) { apagarVoz(); aviso('Control por voz apagado'); return; }
     if (!Reconocedor) { aviso('Este navegador no reconoce voz. Usa Safari o Chrome actualizados.', true); return; }
     voz.activa = true;
-    $('#voz-barra').hidden = B.dataset.control === 'voz'; textoVoz('Te escucho… di una orden');
+    $('#voz-barra').hidden = B.dataset.control === 'voz'; textoVoz('Te escucho. Dime todo lo que quieras y espero a que termines.'); oyeVoz('—');
     robot('escucha');
     hablar('Estoy esperando tu orden');                           // el primer toque también desbloquea el audio en iPhone
     $$('[data-accion="voz"]').forEach(b => { b.setAttribute('aria-pressed', 'true'); b.classList.add('activa'); });
@@ -662,7 +678,7 @@ export function iniciarControl() {
     else if (acc === 'cerrar-hoja') cerrarHoja();
     else if (acc === 'wifi') borrarWifi();
     else if (acc === 'voz') alternarVoz();
-    else if (acc === 'robot-alto') { voz.turno++; robot('feliz'); textoVoz('Alto ✋', 'ok'); enviar('DETENER', 'toque'); }
+    else if (acc === 'robot-alto') { voz.turno++; clearTimeout(voz.esperaT); voz.esperaT = null; barraEspera(false); robot('feliz'); textoVoz('Alto ✋', 'ok'); enviar('DETENER', 'toque'); }
     else if (acc === 'robot-voz') {
       voz.conVoz = !voz.conVoz; guardado('ctl.vozSimon', voz.conVoz ? 'si' : 'no');
       a.setAttribute('aria-pressed', String(voz.conVoz)); a.textContent = voz.conVoz ? '🔊 VOZ' : '🔇 MUDO';
