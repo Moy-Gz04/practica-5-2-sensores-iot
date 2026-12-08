@@ -492,7 +492,10 @@ export function iniciarControl() {
     u.lang = 'es-MX'; if (vozSimon) u.voice = vozSimon;
     u.pitch = 0.95; u.rate = 1; u.volume = 1;
     voz.hablando = true;
-    u.onend = u.onerror = () => { voz.silencioHasta = Date.now() + 700; voz.hablando = false; };
+    const fin = () => { clearTimeout(voz.hablaT); voz.silencioHasta = Date.now() + 700; voz.hablando = false; };
+    u.onend = u.onerror = fin;
+    clearTimeout(voz.hablaT);
+    voz.hablaT = setTimeout(fin, 1200 + texto.length * 65);   // iPhone a veces no dispara onend: no quedarse sordo
     sintesis.speak(u);
   }
   const escuchandoseASiMismo = () => voz.hablando || Date.now() < voz.silencioHasta;
@@ -603,29 +606,41 @@ export function iniciarControl() {
     if (turno === voz.turno) ejecutarAcciones(acciones, turno);
   }
 
+  // Errores del micrófono, en palabras: se muestran en el recuadro TÚ en vez de quedarse callado
+  const ERROR_MIC = { 'no-speech': '', aborted: '', network: 'Sin internet para reconocer la voz',
+    'audio-capture': 'No encuentro el micrófono', 'not-allowed': 'Permite el micrófono en el navegador',
+    'service-not-allowed': 'El navegador bloqueó el reconocimiento de voz', 'language-not-supported': 'Este navegador no reconoce español' };
+
   function escuchar() {
     const rec = new Reconocedor();
     rec.lang = 'es-MX'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
-    let desde = 0;                                       // los resultados antes de este índice ya se analizaron
-    let total = 0;
-    let texto = '';
+    // Safari (iPhone) va REESCRIBIENDO el mismo resultado y Chrome agrega resultados nuevos: por eso se
+    // compara por texto. "base" = lo que ya se usó (o era la voz de Demon) dentro de esta sesión del micrófono.
+    let base = '', texto = '';
+    const completo = (ev) => Array.from(ev.results, r => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
+    // Quita del texto las palabras iniciales que ya estaban en "base" (comparando palabra por palabra)
+    const norm = (w) => w.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]/g, '').toLowerCase();
+    const nuevo = (todo) => {
+      const b = base.split(' ').filter(Boolean), w = todo.split(' ').filter(Boolean);
+      let k = 0; while (k < b.length && k < w.length && norm(b[k]) === norm(w[k])) k++;
+      return w.slice(k).join(' ');
+    };
+    const reiniciar = () => { base = ''; texto = ''; try { rec.abort(); } catch { /* ya detenido */ } };   // onend lo vuelve a abrir limpio
     const cerrarFrase = () => {
       voz.esperaT = null; barraEspera(false);
-      const t = texto.trim(); texto = '';
-      desde = total;                                     // lo que llegue de esta frase ya no se vuelve a mandar
+      const t = texto.trim();
+      reiniciar();
       if (t) procesarVoz(t);
     };
-    rec.onstart = () => { desde = 0; total = 0; texto = ''; };
+    rec.onstart = () => { base = ''; texto = ''; if (voz.activa && $('#robot-oye')?.textContent === '—') oyeVoz('🎤 Te escucho…', 'parcial'); };
     rec.onresult = (ev) => {
-      total = ev.results.length;
-      if (escuchandoseASiMismo()) { desde = total; return; }   // es la voz de Demon, no una orden
-      let t = '';
-      for (let i = desde; i < total; i++) t += ' ' + ev.results[i][0].transcript;
-      t = t.replace(/\s+/g, ' ').trim();
+      const todo = completo(ev);
+      if (escuchandoseASiMismo()) { base = todo; return; }   // es la voz de Demon, no una orden
+      const t = nuevo(todo);
       if (!t) return;
       if (esAltoSolo(t)) {                               // seguridad: alto inmediato
         clearTimeout(voz.esperaT); voz.esperaT = null; barraEspera(false);
-        texto = ''; desde = total;
+        base = todo; texto = '';
         voz.turno++; pintarPlan([]); robot('feliz'); oyeVoz(t, 'final'); textoVoz('Alto ✋', 'ok'); enviar('DETENER', 'toque');
         return;
       }
@@ -637,11 +652,13 @@ export function iniciarControl() {
       barraEspera(true);
     };
     rec.onerror = (ev) => {
-      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { aviso('Permite el micrófono para usar la voz', true); apagarVoz(); }
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { aviso(ERROR_MIC[ev.error], true); apagarVoz(); return; }
+      const m = ERROR_MIC[ev.error] ?? `Micrófono: ${ev.error}`;
+      if (m) oyeVoz('⚠ ' + m, 'mal');
     };
     rec.onend = () => {
-      if (voz.esperaT) { clearTimeout(voz.esperaT); cerrarFrase(); }   // el navegador cortó: se analiza lo que había
-      if (voz.activa) setTimeout(() => { if (voz.activa) try { rec.start(); } catch { /* ya iniciado */ } }, 250);
+      if (voz.esperaT) { clearTimeout(voz.esperaT); cerrarFrase(); }   // cortó a media frase: se analiza lo que había y se reabre
+      if (voz.activa && voz.rec === rec) setTimeout(() => { if (voz.activa && voz.rec === rec) try { rec.start(); } catch { /* ya iniciado */ } }, 250);
     };
     voz.rec = rec;
     rec.start();
