@@ -78,7 +78,11 @@ export function iniciarSimulador() {
       </span>
     </header>
     <div class="sim-cuerpo">
-      <canvas class="sim-plano" role="img" aria-label="Plano con la excavadora vista desde arriba"></canvas>
+      <canvas class="sim-plano sim-2d" role="img" aria-label="Plano con la excavadora vista desde arriba" hidden></canvas>
+      <canvas class="sim-plano sim-3d" role="img" aria-label="Excavadora en 3D moviéndose en un terreno"></canvas>
+      <span class="sim-cargando" aria-hidden="true">Cargando 3D…</span>
+      <button type="button" class="sim-btn sim-vista" data-sim="vista" aria-label="Cambiar la vista de la cámara" title="Cambiar cámara">
+        <svg viewBox="0 0 24 24"><path d="M3 7h3l2-3h8l2 3h3v13H3z"/><circle cx="12" cy="13" r="4"/></svg><b>Atrás</b></button>
       <button type="button" class="sim-btn sim-centrar" data-sim="centrar" aria-label="Regresar la excavadora al inicio" title="Regresar al inicio">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
       <div class="sim-hud">
@@ -90,8 +94,26 @@ export function iniciarSimulador() {
     </div>`;
   escena.appendChild(v);
 
-  const lienzo = v.querySelector('canvas');
-  const ctx = lienzo.getContext('2d');
+  const lienzo = v.querySelector('.sim-2d');
+  const lienzo3d = v.querySelector('.sim-3d');
+  let ctx = null;                 // 2D solo si no hay 3D (un lienzo no puede tener los dos contextos)
+  let vista3d = null, cargando3d = null;
+  function preparar3d() {        // Three.js se descarga la primera vez que se muestra la simulación
+    if (vista3d || cargando3d) return;
+    v.classList.add('cargando');
+    cargando3d = import('./simulador-3d.js?v=3')
+      .then(m => m.crearVista3D(lienzo3d).then(vw => ({ vw, m })))
+      .then(({ vw, m }) => {
+        vista3d = vw; v.classList.remove('cargando');
+        vw.ponerVista(guardado('ctl.simVista') || 'persecucion');
+        v.querySelector('.sim-vista b').textContent = m.nombreVista(vw.vista());
+        v.querySelector('.sim-vista').onclick = () => { const n = vw.cambiarVista(); guardado('ctl.simVista', n); v.querySelector('.sim-vista b').textContent = m.nombreVista(n); };
+      })
+      .catch(() => {                                     // sin WebGL o sin internet para Three.js: plano 2D
+        v.classList.remove('cargando'); v.classList.add('solo-2d');
+        lienzo3d.hidden = true; lienzo.hidden = false; ctx = lienzo.getContext('2d');
+      });
+  }
   let s = nuevoEstado();
   let activo = guardado('ctl.simulador') === 'si';
   let minimizada = guardado('ctl.simMin') === 'si';
@@ -271,7 +293,10 @@ export function iniciarSimulador() {
     if (!visible()) return;
     const dt = Math.min(0.1, (ahora - ultimo) / 1000); ultimo = ahora;
     avanzar(dt, ahora);
-    if (!minimizada) { medir(); dibujar(ahora); }
+    if (!minimizada) {
+      if (vista3d) vista3d.dibujar(s, ahora);
+      else if (ctx) { medir(); dibujar(ahora); }
+    }
     if (ahora - hudT > 120) { hud(); hudT = ahora; }
     cuadro = requestAnimationFrame(bucle);
   }
@@ -291,7 +316,7 @@ export function iniciarSimulador() {
     v.querySelector('[data-sim="min"]').innerHTML = minimizada
       ? '<svg viewBox="0 0 24 24"><path d="M5 5h14v14H5z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>';
     requestAnimationFrame(colocar);
-    if (!v.hidden) arrancar();
+    if (!v.hidden) { preparar3d(); arrancar(); }
   }
   chip.addEventListener('click', () => { activo = !activo; guardado('ctl.simulador', activo ? 'si' : 'no'); actualizar(); });
   v.addEventListener('click', (ev) => {
@@ -354,8 +379,9 @@ export function iniciarSimulador() {
   // El control se escala desde arriba (transform) y se recoge el espacio que sobra con margen negativo:
   // funciona igual con bloques de ancho fijo o al 100 % (cámara de Gestos, paneles de Sensores).
   const limpiar = (b) => { b.style.transform = ''; b.style.transformOrigin = ''; b.style.marginBottom = ''; b.style.marginTop = ''; };
-  function ajustarDock() {
+  function ajustarDock(compacta = false) {
     const dock = !v.hidden && esDock();
+    v.classList.toggle('compacta', dock && compacta);
     v.classList.toggle('dock', dock);
     v.classList.toggle('dock-girado', dock && girada());
     // girada: la orilla izquierda de la escena queda bajo la cabecera de la página; la franja empieza después
@@ -385,6 +411,8 @@ export function iniciarSimulador() {
         b.style.marginBottom = `${-(altos[k] * (1 - z)).toFixed(1)}px`;
       });
     }
+    // pantalla muy chica: aun al mínimo no cabe → la franja se hace más baja y se vuelve a acomodar
+    if (!compacta && fondo() > limite() + 1) return ajustarDock(true);
     return dock;
   }
   function colocar() {

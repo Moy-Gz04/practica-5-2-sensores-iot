@@ -80,7 +80,7 @@
 @media (min-width: 900px) { .sim-titulo { display: inline; } }
 
 /* ---------- Teléfono en vertical: franja fija abajo, a todo lo ancho ---------- */
-.sim.dock { left: var(--sim-izq, 8px) !important; right: 8px; top: auto !important; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: auto; --alto-plano: clamp(80px, 14vh, 118px); }
+.sim.dock { left: var(--sim-izq, 8px) !important; right: 8px; top: auto !important; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: auto; --alto-plano: clamp(92px, 16vh, 140px); }
 .sim.dock .sim-cab { cursor: default; }
 .sim.dock .sim-asa, .sim.dock [data-sim="tamano"] { display: none; }
 .sim.dock.min { right: auto; }
@@ -88,5 +88,15 @@
 body.sim-dock #pantalla-control .escena { justify-content: flex-start !important; align-content: start !important; }
 body.sim-dock #pantalla-control { align-items: flex-start !important; }
 /* control girado en el teléfono: la franja es más baja para dejarle espacio al control */
-.sim.dock.dock-girado { --alto-plano: 78px; }
+.sim.dock.dock-girado { --alto-plano: 92px; }
 .sim.dock.dock-girado .sim-hud { padding: 3px 8px; }
+
+/* ---------- Vista 3D ---------- */
+.sim-plano[hidden] { display: none; }
+.sim-vista { position: absolute; left: 6px; top: 6px; width: auto; height: 26px; padding: 0 8px 0 6px; gap: 5px; display: inline-flex; align-items: center;
+  pointer-events: auto; background: rgba(8, 12, 22, .75); border: 1px solid rgba(125, 249, 255, .25); font: 700 10px var(--mono); letter-spacing: .06em; color: #cfe9ff; }
+.sim-vista svg { width: 14px; height: 14px; }
+.sim.solo-2d .sim-vista { display: none; }
+.sim-cargando { position: absolute; inset: 0; display: none; place-items: center; font: 700 11px var(--mono); letter-spacing: .1em; color: var(--plata-3); }
+.sim.cargando .sim-cargando { display: grid; }
+.sim.dock.compacta { --alto-plano: 64px; }
