@@ -3,6 +3,7 @@
 import { CONFIG } from '../config.js';
 import { bonito, esc } from '../utilidades/dom.js';
 import { fecha, hora, zona } from '../utilidades/fechas.js';
+import { familia } from './colores.js';
 
 export class TablaHistorial {
   constructor(raiz) {
@@ -48,9 +49,9 @@ export class TablaHistorial {
       this.tbody.innerHTML = '<tr class="fila-estado"><td colspan="5"><b>Sin movimientos.</b> Este vehículo no tiene movimientos individuales registrados.</td></tr>';
     } else {
       this.tbody.innerHTML = filas.map((f, i) => `
-        <tr class="${hayAntes && !antes.has(f.id) ? 'nueva' : ''}" data-id="${f.id}">
+        <tr class="${hayAntes && !antes.has(f.id) ? 'nueva' : ''}" data-id="${f.id}" data-familia="${familia(f.comando)}">
           <th scope="row">${i + 1}</th>
-          <td class="col-mov"><span class="mov">${esc(bonito(f.comando))}</span>${f.origen ? `<span class="org d-md-none">${esc(f.origen)}</span>` : ''}</td>
+          <td class="col-mov"><span class="mov"><i aria-hidden="true"></i>${esc(bonito(f.comando))}</span>${f.origen ? `<span class="org d-md-none">${esc(f.origen)}</span>` : ''}</td>
           <td class="col-fecha">${fecha(f.fecha)}</td>
           <td class="col-hora">${hora(f.fecha)}</td>
           <td class="col-id d-none d-md-table-cell"><code>#${f.id}</code>${f.origen ? ` <span class="org">${esc(f.origen)}</span>` : ''}</td>

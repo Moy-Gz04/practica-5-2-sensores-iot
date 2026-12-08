@@ -276,3 +276,40 @@ body:not([data-orient]) #pantalla-control .escena { min-height: calc(100dvh - va
   body #pantalla-control .escena { min-height: calc(100dvh - var(--alto-cab, 54px) - 50px); }
   .creditos { padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* =========================================================
+   Colores por tipo de movimiento (assets/js/monitoreo/colores.js)
+   ========================================================= */
+[data-familia="avance"]  { --fam: #34C77B; --fam-2: #0F6B3E; }
+[data-familia="reversa"] { --fam: #F2B84B; --fam-2: #8A5A0C; }
+[data-familia="giro"]    { --fam: #5B86FF; --fam-2: #1B3FA8; }
+[data-familia="cabina"]  { --fam: #A78BFA; --fam-2: #5B34C9; }
+[data-familia="brazo"]   { --fam: #22D3EE; --fam-2: #0E6F82; }
+[data-familia="alto"]    { --fam: #FF5A5F; --fam-2: #8E1118; }
+[data-familia="luz"]     { --fam: #FACC15; --fam-2: #8A6D05; }
+[data-familia="sonido"]  { --fam: #F472B6; --fam-2: #9D2A68; }
+[data-familia="motor"]   { --fam: #FB923C; --fam-2: #9A4A0E; }
+[data-familia="otro"]    { --fam: #C9CED7; --fam-2: #4A5160; }
+
+/* Tabla: punto de color, nombre teñido y franja a la izquierda de la fila */
+.mon-tabla tbody tr[data-familia] > th:first-child { box-shadow: inset 3px 0 0 var(--fam); }
+.mon-tabla .mov { display: inline-flex; align-items: center; gap: 8px; color: color-mix(in srgb, var(--fam, #fff) 55%, #fff); }
+.mon-tabla .mov i { flex-shrink: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--fam, #C9CED7); box-shadow: 0 0 8px color-mix(in srgb, var(--fam, #fff) 70%, transparent); }
+.mon-tabla tbody tr[data-familia]:hover > * { background: color-mix(in srgb, var(--fam) 9%, transparent); }
+
+/* Tarjeta del último movimiento: icono, borde y brillo del color del movimiento */
+.ultimo[data-familia] { border-color: color-mix(in srgb, var(--fam) 55%, transparent);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, .35), 0 0 42px color-mix(in srgb, var(--fam) 22%, transparent); }
+.ultimo[data-familia] .ultimo-icono { background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--fam) 70%, #fff), var(--fam) 50%, var(--fam-2));
+  box-shadow: 0 0 28px color-mix(in srgb, var(--fam) 50%, transparent), inset 0 2px 0 rgba(255, 255, 255, .35); }
+.ultimo[data-familia] .ultimo-cmd { background: linear-gradient(180deg, #fff 30%, color-mix(in srgb, var(--fam) 60%, #fff)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ultimo[data-familia] .ultimo-fecha div { border-color: color-mix(in srgb, var(--fam) 22%, transparent); }
+
+/* Encabezado: legible siempre (antes el título blanco se perdía si el fondo quedaba claro) */
+.mon-cab { position: relative; padding: 16px 18px; border-radius: 20px;
+  background: linear-gradient(120deg, rgba(14, 19, 30, .96), rgba(10, 14, 24, .92)); border: 1px solid rgba(201, 206, 215, .12);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .3); }
+.mon-eyebrow { color: #7BE3AA; }
+.mon-titulo { background: linear-gradient(180deg, #fff 35%, var(--plata-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.mon-meta { color: var(--plata-2); }
+.mon-select { color: var(--plata-2); }

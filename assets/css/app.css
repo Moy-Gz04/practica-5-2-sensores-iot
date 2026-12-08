@@ -675,7 +675,8 @@ body.en-linea #robot-enlace { color: #4ade80; }
 .rp-voz { border: 1px solid #1d2b4f; background: #0a1430; color: #a9c1ff; font: 700 10px var(--mono); letter-spacing: .1em; padding: 3px 8px; border-radius: 999px; cursor: pointer; }
 .rp-voz[aria-pressed="false"] { color: var(--plata-4); }
 /* Demon: fondo plateado para distinguirlo de los otros controles */
-body[data-pantalla="control"][data-control="voz"] {
+/* solo en la pantalla de Demon: no debe "filtrarse" a Monitoreo ni a Administración */
+body[data-pantalla="control"][data-control="voz"]:not([data-vista="monitoreo"]):not([data-vista="admin"]) {
   background:
     radial-gradient(900px 520px at 50% -8%, rgba(255, 255, 255, .95), transparent 62%),
     radial-gradient(700px 420px at 50% 112%, rgba(120, 128, 142, .35), transparent 60%),

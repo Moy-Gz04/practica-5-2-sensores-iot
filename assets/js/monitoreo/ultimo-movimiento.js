@@ -6,6 +6,7 @@
 //  - «Reportado» ≠ «ejecutado físicamente»: lo dice la propia tarjeta.
 import { bonito, esc } from '../utilidades/dom.js';
 import { fecha, hace, hora, zona } from '../utilidades/fechas.js';
+import { familia } from './colores.js';
 
 const ICONOS = {
   AVANZAR: '<path d="M12 4l7 8h-4.5v8h-5v-8H5z"/>',
@@ -86,6 +87,7 @@ export class UltimoMovimiento {
   pintar() {
     const d = this.dato; if (!d) return;
     this.raiz.dataset.fase = 'dato'; this.raiz.setAttribute('aria-busy', 'false');
+    this.raiz.dataset.familia = familia(d.comando);
     const f = FUENTES[d.tipo] || FUENTES.rest;
     this.fuente.textContent = d.tipo === 'ws-demo' && d.demo ? `${f.texto} ${d.demo.numero}/${d.demo.total}` : f.texto;
     this.fuente.className = `fuente ${f.clase}`;
