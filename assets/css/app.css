@@ -888,3 +888,4 @@ body[data-control="joy"] .funcion { background: linear-gradient(180deg, var(--pl
   #robot-oye { font-size: 16px; } #robot-dice { font-size: 18px; }
 }
 #robot-oye.mal { color: #FCA5A5; font-style: normal; }
+#robot-oye.ignorado { color: var(--plata-4); font-style: italic; font-size: 12px; }

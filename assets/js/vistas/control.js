@@ -412,7 +412,7 @@ export function iniciarControl() {
     return enviar(comando, modo);
   }
   const voz = { activa: false, rec: null, turno: 0, ultimaInmediata: '', ultimaInmediataEn: 0,
-    conVoz: guardado('ctl.vozSimon') !== 'no', hablando: false, silencioHasta: 0, ultimoMov: '', ultimoSeg: 0, historial: [], esperaT: null };
+    conVoz: guardado('ctl.vozSimon') !== 'no', hablando: false, silencioHasta: 0, ultimoMov: '', ultimoSeg: 0, historial: [], esperaT: null, atentoHasta: 0 };
   // Plática reciente (lo que dijo el operador, lo que contestó Demon y lo que hizo la máquina):
   // Gemini la usa para entender "otra vez", "lo mismo pero más tiempo", "¿y ahora?"…
   function recordar(operador, demon, acciones = []) {
@@ -502,17 +502,19 @@ export function iniciarControl() {
 
   // Pares contrarios: "ve al lado opuesto de adelante" = RETROCEDER; "ahora al rev\u00e9s" = contrario del \u00faltimo movimiento
   const OPUESTO = { AVANZAR: 'RETROCEDER', RETROCEDER: 'AVANZAR', GIRAR_IZQUIERDA: 'GIRAR_DERECHA', GIRAR_DERECHA: 'GIRAR_IZQUIERDA',
-    SUBIR_BRAZO: 'BAJAR_BRAZO', BAJAR_BRAZO: 'SUBIR_BRAZO', ROTAR_IZQUIERDA: 'ROTAR_DERECHA', ROTAR_DERECHA: 'ROTAR_IZQUIERDA' };
+    SUBIR_BRAZO: 'BAJAR_BRAZO', BAJAR_BRAZO: 'SUBIR_BRAZO', ROTAR_IZQUIERDA: 'ROTAR_DERECHA', ROTAR_DERECHA: 'ROTAR_IZQUIERDA',
+    ABRIR_PALA: 'CERRAR_PALA', CERRAR_PALA: 'ABRIR_PALA' };
   const PIDE_CONTRARIO = /(opuest|contrari|al reves|inverso|invierte|otro lado|deshaz|regresate)/;
 
-  function interpretarLocal(t) {      // respaldo si el servidor no tiene Gemini o no responde
+  function interpretarUno(t) {        // un solo pedazo de frase -> un comando
     const n = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const reglas = [
       [/^(alto|para|frena|detente|quieto|stop)\b(?!\s+(atras|adelante|enfrente|arriba|abajo|la izq|la der))|\b(alto|frena|detente|stop)\b|\bno (avances|te muevas|sigas)\b/, 'DETENER'],
+      [/(abre|abrir).*pala|pala.*abiert/, 'ABRIR_PALA'], [/(cierra|cerrar).*pala|pala.*cerrad/, 'CERRAR_PALA'],
       [/(adelante|avanza|enfrente|al frente)/, 'AVANZAR'], [/(atras|retrocede|reversa|regresa\b)/, 'RETROCEDER'],
-      [/(sube|subir|levanta).*(brazo|pala)|(brazo|pala).*(arriba|sube)/, 'SUBIR_BRAZO'], [/(baja).*(brazo|pala)|(brazo|pala).*(abajo|baja)/, 'BAJAR_BRAZO'],
+      [/(sube|subir|levanta).*(brazo|pala)|(brazo|pala).*(arriba|sube)|\b(subelo|levantalo)\b/, 'SUBIR_BRAZO'], [/(baja).*(brazo|pala)|(brazo|pala).*(abajo|baja)|\bbajalo\b/, 'BAJAR_BRAZO'],
       [/(cabina|torre|rota).*izquierda/, 'ROTAR_IZQUIERDA'], [/(cabina|torre|rota).*derecha/, 'ROTAR_DERECHA'],
-      [/izquierda/, 'GIRAR_IZQUIERDA'], [/derecha/, 'GIRAR_DERECHA'], [/(luz|luces)/, 'LUCES'], [/(claxon|sonido|pita)/, 'SONIDO'],
+      [/izquierda/, 'GIRAR_IZQUIERDA'], [/derecha|(un|otro|al otro|el otro) lado|gira|vuelta|voltea/, 'GIRAR_DERECHA'], [/(luz|luces)/, 'LUCES'], [/(claxon|sonido|pita)/, 'SONIDO'],
       [/(encend|enciend|prend|apag)/, 'ENCENDER'], [/demo/, 'DEMO_FISICA'],
     ];
     const contrario = PIDE_CONTRARIO.test(n);
@@ -524,6 +526,29 @@ export function iniciarControl() {
       return /regresate/.test(n) ? [{ comando: 'RETROCEDER', segundos: 0 }] : [];
     }
     return r ? [{ comando: r[1], segundos: 0 }] : [];
+  }
+
+  // Respaldo sin Gemini que también entiende secuencias: parte la frase en pasos ("luego", "y", "después", comas),
+  // interpreta cada uno y respeta "dos veces", "otra vez" y duraciones ("tres segundos", "un poquito").
+  const NUMEROS = { un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10 };
+  function interpretarLocal(t) {
+    const n = t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const pedazos = n.split(/\s*(?:[,;.]|\by luego\b|\by despues\b|\by ya\b|\bluego\b|\bdespues\b|\bentonces\b|\by\b|\bve\b(?=\s+(?:hacia|para|al|a)\b))\s*/).filter(Boolean);
+    const pasos = [];
+    for (const p of pedazos) {
+      if (/^(otra vez|de nuevo|repite|repitelo)$/.test(p) && pasos.length) { pasos.push({ ...pasos[pasos.length - 1] }); continue; }
+      const [a] = interpretarUno(p); if (!a) continue;
+      const seg = p.match(/(\d+(?:\.\d+)?|un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez) segundos?/);
+      if (seg) a.segundos = Number(seg[1]) || NUMEROS[seg[1]] || 0;
+      else if (/(poquito|tantito|poco)/.test(p)) a.segundos = 1;
+      const veces = p.match(/(\d+|dos|tres|cuatro|cinco) veces/);
+      const n_ = veces ? Number(veces[1]) || NUMEROS[veces[1]] : 1;
+      for (let i = 0; i < Math.min(n_, 6); i++) pasos.push({ ...a });
+    }
+    if (pasos.length > 1) {   // en secuencia cada movimiento necesita duración, o el primero nunca termina
+      for (const a of pasos) if (!a.segundos && OPUESTO[a.comando]) a.segundos = /GIRAR|ROTAR/.test(a.comando) ? 1.5 : 2;
+    }
+    return pasos.slice(0, 12);
   }
 
   // ---------- Plan visible: Demon enlista los pasos y marca en cuál va ----------
@@ -566,6 +591,17 @@ export function iniciarControl() {
   const ESPERA_MS = 1600;
   const esAltoSolo = (t) => /^(alto|detente|frena|stop|para|quieto|alto alto)[.!¡ ]*$/i.test(t.trim());
 
+  // Palabra para despertar: Demon solo obedece lo que viene después de «Ey Demon» (o «Oye Demon», «Demon»…).
+  // Lo que hablen otras personas alrededor se ignora y no interrumpe lo que está analizando o haciendo.
+  // Si dices solo «Ey Demon», queda atento ATENTO_MS a la siguiente frase sin tener que repetirlo.
+  const ATENTO_MS = 8000;
+  const DESPIERTA = /\b(?:(?:h?ey|oye|hola|okey|ok)[\s,]+)?(?:demonio|demon|dem[oó]n|daimon|deimon|dimon)(?![a-záéíóúñ])[\s,.!¡?]*/gi;
+  function buscarDespierta(t) {               // la ÚLTIMA vez que lo llamaron: lo de antes no era para él
+    let m, ultimo = null; DESPIERTA.lastIndex = 0;
+    while ((m = DESPIERTA.exec(t))) ultimo = { inicio: m.index, fin: m.index + m[0].length };
+    return ultimo;
+  }
+
   function oyeVoz(t, clase = '') {
     const e = $('#robot-oye'); if (e) { e.textContent = t; e.className = clase; }
     const b = $('#voz-texto'); if (b && clase) { b.textContent = t; b.className = clase === 'final' ? 'ok' : clase; }
@@ -584,12 +620,13 @@ export function iniciarControl() {
     let acciones, respuesta, sinGemini = false;
     try {
       const r = await post(rutas.voz(), { texto, ultimo: voz.ultimoMov || null, ultimo_segundos: voz.ultimoSeg || null,
-        historial: voz.historial });
+        historial: voz.historial }, { tiempo: 25000 });   // Gemini puede tardar con frases largas: no rendirse a los 8 s
       acciones = (r.acciones || []).filter(a => st.comandos.has(a.comando)); respuesta = (r.respuesta || '').trim();
     } catch (e) {
       sinGemini = true;
-      acciones = interpretarLocal(texto); respuesta = acciones.length ? bonito(acciones[0].comando) + ' (sin Gemini)' : '';
-      if (!acciones.length && (e.status === 503 || e.status === 502)) aviso(e.message, true);
+      acciones = interpretarLocal(texto).filter(a => st.comandos.has(a.comando));
+      respuesta = acciones.length ? `Sin Gemini (${e.message}). Lo hago con mi intérprete básico:` : '';
+      if (!acciones.length) aviso('Gemini no respondió: ' + e.message, true);
     }
     if (turno !== voz.turno) return;
     if (!acciones.length && !respuesta) { textoVoz('No te entendí, ¿me lo repites con otras palabras?', 'mal'); hablar('No te entendí, ¿me lo repites?'); return; }
@@ -625,31 +662,53 @@ export function iniciarControl() {
       let k = 0; while (k < b.length && k < w.length && norm(b[k]) === norm(w[k])) k++;
       return w.slice(k).join(' ');
     };
-    const reiniciar = () => { base = ''; texto = ''; try { rec.abort(); } catch { /* ya detenido */ } };   // onend lo vuelve a abrir limpio
+    const reiniciar = () => { base = ''; texto = ''; fraseAtenta = false; try { rec.abort(); } catch { /* ya detenido */ } };   // onend lo vuelve a abrir limpio
+    let fraseAtenta = false;                         // esta frase empezó mientras Demon estaba atento
     const cerrarFrase = () => {
       voz.esperaT = null; barraEspera(false);
-      const t = texto.trim();
-      reiniciar();
-      if (t) procesarVoz(t);
+      const t = texto.trim(), atenta = fraseAtenta;
+      reiniciar(); fraseAtenta = false;
+      if (!t) return;
+      const w = buscarDespierta(t);
+      if (w) {
+        const orden = t.slice(w.fin).trim();
+        if (!orden) {                                // solo «Ey Demon»: queda atento a la siguiente frase
+          voz.atentoHasta = Date.now() + ATENTO_MS;
+          robot('escucha'); oyeVoz('🎤 ¿Sí? Dime…', 'parcial'); hablar('¿Sí?');
+          return;
+        }
+        voz.atentoHasta = 0; procesarVoz(orden); return;
+      }
+      if (atenta) { voz.atentoHasta = 0; procesarVoz(t); return; }
+      oyeVoz('💤 No era para mí: «' + t.slice(0, 60) + (t.length > 60 ? '…' : '') + '». Di «Ey Demon» y lo que quieras.', 'ignorado');
     };
     rec.onstart = () => { base = ''; texto = ''; if (voz.activa && $('#robot-oye')?.textContent === '—') oyeVoz('🎤 Te escucho…', 'parcial'); };
     rec.onresult = (ev) => {
       const todo = completo(ev);
-      if (escuchandoseASiMismo()) { base = todo; return; }   // es la voz de Demon, no una orden
       const t = nuevo(todo);
       if (!t) return;
-      if (esAltoSolo(t)) {                               // seguridad: alto inmediato
+      const w = buscarDespierta(t);
+      const orden = w ? t.slice(w.fin).trim() : t;
+      const pideAlto = esAltoSolo(t) || (w && esAltoSolo(orden));
+      // Mientras Demon habla, lo que oye el micrófono es su propia voz: se ignora… salvo un ALTO, que siempre se obedece
+      if (escuchandoseASiMismo() && !pideAlto) { base = todo; return; }
+      if (pideAlto) {                                    // seguridad: alto inmediato (con o sin «Ey Demon»)
+        try { sintesis && sintesis.cancel(); } catch { /* nada */ }
         clearTimeout(voz.esperaT); voz.esperaT = null; barraEspera(false);
         base = todo; texto = '';
         voz.turno++; pintarPlan([]); robot('feliz'); oyeVoz(t, 'final'); textoVoz('Alto ✋', 'ok'); enviar('DETENER', 'toque');
         return;
       }
+      if (!texto && Date.now() < voz.atentoHasta) fraseAtenta = true;
       texto = t;
-      oyeVoz(t + '…', 'parcial');
-      robot('escucha');
       clearTimeout(voz.esperaT);                         // sigues hablando: se reinicia la espera
       voz.esperaT = setTimeout(cerrarFrase, ESPERA_MS);
-      barraEspera(true);
+      if (w || fraseAtenta) {                            // le están hablando a Demon
+        oyeVoz((orden || '…') + (orden ? '…' : ''), 'parcial');
+        robot('escucha'); barraEspera(true);
+      } else {
+        oyeVoz('💤 ' + t, 'ignorado');                 // plática de alrededor: no interrumpe nada
+      }
     };
     rec.onerror = (ev) => {
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { aviso(ERROR_MIC[ev.error], true); apagarVoz(); return; }
@@ -678,7 +737,7 @@ export function iniciarControl() {
     if (voz.activa) { apagarVoz(); aviso('Control por voz apagado'); return; }
     if (!Reconocedor) { aviso('Este navegador no reconoce voz. Usa Safari o Chrome actualizados.', true); return; }
     voz.activa = true;
-    $('#voz-barra').hidden = B.dataset.control === 'voz'; textoVoz('Te escucho. Dime todo lo que quieras y espero a que termines.'); oyeVoz('—');
+    $('#voz-barra').hidden = B.dataset.control === 'voz'; textoVoz('Di «Ey Demon» y luego lo que quieras. Espero a que termines.'); oyeVoz('—');
     robot('escucha');
     hablar('Estoy esperando tu orden');                           // el primer toque también desbloquea el audio en iPhone
     $$('[data-accion="voz"]').forEach(b => { b.setAttribute('aria-pressed', 'true'); b.classList.add('activa'); });
