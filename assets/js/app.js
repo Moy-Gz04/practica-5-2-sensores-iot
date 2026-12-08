@@ -5,6 +5,7 @@ import { iniciarNavegacion, menuPorRol, alCambiarVista, ir } from './vistas/nave
 import { iniciarConectividad } from './servicios/conectividad.js';
 import { iniciarMonitoreo } from './vistas/monitoreo.js';
 import { iniciarControl } from './vistas/control.js';
+import { iniciarSimulador } from './vistas/simulador.js';
 import { iniciarAdministracion } from './vistas/administracion.js';
 import { iniciarInvitado } from './vistas/invitado.js';
 import * as sesion from './servicios/sesion.js';
@@ -16,6 +17,7 @@ iniciarNavegacion();
 iniciarConectividad();
 iniciarMonitoreo();
 const control = iniciarControl();
+iniciarSimulador();                  // «Mostrar excavadora moverse» en todos los controles
 const admin = iniciarAdministracion();
 iniciarInvitado();
 

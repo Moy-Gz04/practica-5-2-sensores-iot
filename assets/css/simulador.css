@@ -1,0 +1,92 @@
+/* =========================================================
+   Simulación «Mostrar excavadora moverse» (assets/js/vistas/simulador.js)
+   Ventanita flotante: no cambia el acomodo de ningún control.
+   Se arrastra desde su barra, se minimiza a una píldora y no se sale de la pantalla.
+   ========================================================= */
+
+/* ---------- Opción en la barra común de los controles ---------- */
+.chip-sim { position: relative; }
+.chip-sim-check { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 5px;
+  border: 1.5px solid rgba(201, 206, 215, .55); margin-left: 2px; }
+.chip-sim.activa { border-color: #7DF9FF; color: #fff; background: rgba(34, 80, 217, .45); box-shadow: 0 0 14px rgba(125, 249, 255, .3); }
+.chip-sim.activa .chip-sim-check { background: #7DF9FF; border-color: #7DF9FF; }
+.chip-sim.activa .chip-sim-check::after { content: ""; width: 7px; height: 4px; border: solid #04122b; border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
+/* donde la barra solo muestra iconos (teléfono), el check se vuelve un punto en la esquina */
+@media (max-width: 899px) {
+  .chip-sim .chip-sim-check { position: absolute; top: -3px; right: -3px; width: 12px; height: 12px; border-radius: 50%; margin: 0; background: #0a1020; }
+  .chip-sim.activa .chip-sim-check::after { width: 5px; height: 3px; border-width: 0 0 1.5px 1.5px; }
+}
+
+/* ---------- Ventanita ---------- */
+.sim {
+  --ancho: 184px; --alto-plano: 128px;
+  position: fixed; z-index: 15; left: 8px; top: 120px; width: var(--ancho);
+  border-radius: 16px; overflow: hidden; color: var(--plata-1);
+  background: rgba(8, 12, 22, .94); border: 1px solid rgba(125, 249, 255, .28);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, .55), 0 0 0 1px rgba(0, 0, 0, .6), 0 0 22px rgba(34, 80, 217, .25);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.sim[hidden] { display: none; }
+.sim.grande { --ancho: 248px; --alto-plano: 190px; }
+@media (min-width: 900px) {
+  .sim { --ancho: 260px; --alto-plano: 190px; }
+  .sim.grande { --ancho: 380px; --alto-plano: 290px; }
+}
+.sim.moviendo { border-color: rgba(125, 249, 255, .6); }
+.sim.arrastrando { opacity: .92; box-shadow: 0 22px 48px rgba(0, 0, 0, .65), 0 0 0 2px rgba(125, 249, 255, .55); }
+
+.sim-cab { display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 3px 4px 3px 8px; cursor: grab;
+  background: linear-gradient(180deg, rgba(34, 80, 217, .3), rgba(34, 80, 217, .12)); border-bottom: 1px solid rgba(125, 249, 255, .16); }
+.sim.arrastrando .sim-cab { cursor: grabbing; }
+.sim-asa { display: grid; gap: 2px; flex-shrink: 0; }
+.sim-asa i { display: block; width: 10px; height: 2px; border-radius: 2px; background: rgba(201, 206, 215, .5); }
+.sim-titulo { font: 800 10px var(--display); letter-spacing: .14em; text-transform: uppercase; color: #7DF9FF; white-space: nowrap; }
+.sim-cmd { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;
+  font: 700 11px var(--mono); color: color-mix(in srgb, var(--fam, #C9CED7) 60%, #fff); }
+.sim-cmd::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: var(--fam, #C9CED7); vertical-align: 1px; }
+.sim-botones { display: flex; gap: 2px; flex-shrink: 0; }
+.sim-btn { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 8px; padding: 0; cursor: pointer;
+  background: rgba(255, 255, 255, .06); color: var(--plata-1); }
+.sim-btn:hover { background: rgba(125, 249, 255, .18); color: #fff; }
+.sim-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+.sim-cuerpo { display: grid; }
+.sim-plano { display: block; width: 100%; height: var(--alto-plano); }
+.sim-hud { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font: 600 10px var(--mono); color: var(--plata-2);
+  border-top: 1px solid rgba(125, 249, 255, .12); }
+.sim-dato { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.sim-dato small { font: 700 9px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--plata-4); }
+.sim-dato em { font-style: normal; color: #9fe9f7; }
+.sim-barra { position: relative; display: inline-block; width: 34px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.sim-barra b { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #E0A93A, #F6CE80); border-radius: 3px; }
+.sim-luz, .sim-motor { margin-left: auto; opacity: .3; filter: grayscale(1); font-size: 12px; }
+.sim-motor { margin-left: 0; }
+.sim-luz.on { opacity: 1; filter: none; text-shadow: 0 0 8px #FACC15; }
+.sim-motor.on { opacity: 1; filter: none; color: #FB923C; text-shadow: 0 0 8px #FB923C; }
+
+/* minimizada: solo la píldora con el último comando */
+.sim.min { --ancho: auto; border-radius: 999px; }
+.sim.min .sim-cuerpo, .sim.min [data-sim="tamano"], .sim.min [data-sim="centrar"] { display: none; }
+.sim.min .sim-cab { border-bottom: 0; padding-right: 3px; }
+.sim.min .sim-cmd { max-width: 110px; }
+
+@media (prefers-reduced-motion: reduce) { .sim, .sim * { transition: none !important; } }
+
+/* El plano no captura toques: si algo del control queda debajo, el botón sigue funcionando */
+.sim-cuerpo { position: relative; pointer-events: none; }
+.sim-centrar { position: absolute; right: 6px; top: 6px; width: 26px; height: 26px; pointer-events: auto; background: rgba(8, 12, 22, .75); border: 1px solid rgba(125, 249, 255, .25); }
+.sim-titulo { display: none; }
+@media (min-width: 900px) { .sim-titulo { display: inline; } }
+
+/* ---------- Teléfono en vertical: franja fija abajo, a todo lo ancho ---------- */
+.sim.dock { left: var(--sim-izq, 8px) !important; right: 8px; top: auto !important; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: auto; --alto-plano: clamp(80px, 14vh, 118px); }
+.sim.dock .sim-cab { cursor: default; }
+.sim.dock .sim-asa, .sim.dock [data-sim="tamano"] { display: none; }
+.sim.dock.min { right: auto; }
+/* con la franja, el control se alinea arriba (si se centrara, al encogerlo bajaría y quedaría tapado) */
+body.sim-dock #pantalla-control .escena { justify-content: flex-start !important; align-content: start !important; }
+body.sim-dock #pantalla-control { align-items: flex-start !important; }
+/* control girado en el teléfono: la franja es más baja para dejarle espacio al control */
+.sim.dock.dock-girado { --alto-plano: 78px; }
+.sim.dock.dock-girado .sim-hud { padding: 3px 8px; }
