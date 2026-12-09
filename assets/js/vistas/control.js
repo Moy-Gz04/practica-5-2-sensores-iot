@@ -599,13 +599,15 @@ export function iniciarControl() {
   // El reconocedor escribe «Demon» de muchas formas: se aceptan las variantes comunes y las que difieren en una letra.
   const nW = (w) => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const NOMBRE_SEGURO = new Set(['demon', 'demonio', 'demons', 'daemon', 'deimon', 'daimon', 'dimon', 'damon', 'deymon', 'diamon',
-    'demond', 'demont', 'demian', 'deamon', 'remon', 'nemon', 'denon', 'demonn', 'beimon', 'reimon']);
-  const NOMBRE_CON_SALUDO = new Set(['demo', 'demos', 'lemon', 'limon', 'simon', 'ramon', 'raymon', 'dimo', 'diablo', 'mon', 'moon']);
+    'demond', 'demont', 'demian', 'deamon', 'remon', 'nemon', 'denon', 'demonn', 'beimon', 'reimon',
+    'dimond', 'diamond', 'dymon', 'dimmon', 'dimons', 'daimond', 'dimen', 'diman', 'dimun', 'dimoon', 'dimonn', 'dimont', 'deemon']);
+  const NOMBRE_CON_SALUDO = new Set(['demo', 'demos', 'lemon', 'limon', 'simon', 'ramon', 'raymon', 'dimo', 'diablo', 'mon', 'moon', 'timon', 'limo', 'dimos', 'dime', 'raymond']);
   const SALUDO = new Set(['ey', 'hey', 'hei', 'ei', 'oye', 'oiga', 'hola', 'ok', 'okey', 'okay', 'ay', 'ahi', 'a', 'e']);
   const DOS_PALABRAS = /^(de|the|dey|day|dei|di|del)$/;          // «de mon», «the mon», «dei mon»…
-  const casiDemon = (w) => {                  // a una letra de «demon» (cambiada, quitada o agregada)
+  const casiDemon = (w) => ['demon', 'dimon'].some(a => casiA(w, a));   // «Demon» o «Dimon»
+  const casiA = (w, a) => {                   // a una letra de a (cambiada, quitada o agregada)
     if (Math.abs(w.length - 5) > 1 || w[0] !== 'd' || NOMBRE_CON_SALUDO.has(w)) return false;
-    const a = 'demon'; let i = 0, j = 0, dif = 0;
+    let i = 0, j = 0, dif = 0;
     while (i < a.length && j < w.length) {
       if (a[i] === w[j]) { i++; j++; continue; }
       if (++dif > 1) return false;
