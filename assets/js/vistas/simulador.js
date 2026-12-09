@@ -101,7 +101,7 @@ export function iniciarSimulador() {
   function preparar3d() {        // Three.js se descarga la primera vez que se muestra la simulación
     if (vista3d || cargando3d) return;
     v.classList.add('cargando');
-    cargando3d = import('./simulador-3d.js?v=3')
+    cargando3d = import('./simulador-3d.js?v=4')
       .then(m => m.crearVista3D(lienzo3d).then(vw => ({ vw, m })))
       .then(({ vw, m }) => {
         vista3d = vw; v.classList.remove('cargando');
@@ -419,7 +419,52 @@ export function iniciarSimulador() {
     if (!compacta && fondo() > limite() + 1) return ajustarDock(true);
     return dock;
   }
+  // ---------- Modo consola (dos pantallas): arriba la máquina, abajo el control ----------
+  // Al activar la simulación el control se vuelve como una consola portátil: la pantalla 3D arriba con el
+  // mismo bisel plateado, una bisagra y el control abajo. El control se encoge lo justo para que todo quepa
+  // sin barra deslizante; si aun así no cabe, la pantalla de arriba se hace más baja.
+  function ajustarConsola() {
+    const on = !v.hidden && !minimizada;
+    v.classList.toggle('consola', on); B.classList.toggle('sim-consola', on);
+    if (!on) return false;
+    v.classList.remove('dock', 'dock-girado', 'compacta'); B.classList.remove('sim-dock');
+    escena.style.paddingBottom = ''; v.style.left = ''; v.style.top = '';
+    const bloques = Array.from(escena.children).filter(el => el !== v && !el.classList.contains('barra'));
+    bloques.forEach(limpiar);
+    const vb = bloques.filter(b => b.offsetParent !== null && getComputedStyle(b).display !== 'none');
+    const principal = vb.filter(b => !b.matches('.ayuda, .voz-barra'));
+    const maxW = escena.clientWidth - 16;
+    const ancho = Math.min(maxW, Math.max(280, ...principal.map(b => caj(b).w)));
+    v.style.setProperty('--consola-ancho', ancho + 'px');
+    // girada (modo «girar» del teléfono): todo se mide en el sistema de la escena, que es más ancha que alta
+    const limite = girada() ? escena.offsetHeight - 8 : innerHeight - (document.querySelector('.creditos')?.offsetHeight || 0) - 10;
+    const ponerAlto = (h) => v.style.setProperty('--alto-plano', Math.round(h) + 'px');
+    let alto = Math.min(440, ancho * 0.5, limite * 0.42);
+    ponerAlto(alto);
+    if (!vb.length) return true;
+    const altos = vb.map(b => caj(b).h);
+    const piezas = vb.flatMap(b => [b, ...b.querySelectorAll('button, .tecla, select, a, input, canvas, video, .lcd')]);
+    const fondo = () => Math.max(...piezas.filter(el => el.offsetParent !== null).map(caj).filter(r => r.h > 0).map(r => r.y + r.h));
+    const arriba = () => Math.min(...vb.map(b => caj(b).y));
+    let z = 1;
+    const escalar = (zz) => vb.forEach((b, k) => {
+      b.style.transformOrigin = 'top center'; b.style.transform = `scale(${zz.toFixed(3)})`;
+      b.style.marginBottom = `${-(altos[k] * (1 - zz)).toFixed(1)}px`;
+    });
+    const encoger = (minimo) => {
+      for (let i = 0; i < 4 && fondo() > limite + 1; i++) {
+        const a = arriba(), f = fondo(); z = Math.max(minimo, z * (limite - a) / (f - a)); escalar(z);
+      }
+    };
+    encoger(0.66);                                              // primero se encoge un poco el control
+    if (fondo() > limite + 1) { alto = Math.max(130, alto - (fondo() - limite)); ponerAlto(alto); }   // luego baja la pantalla
+    encoger(0.42);                                              // y si no, el control se encoge más
+    if (z === 1 && fondo() < limite - 12) { alto = Math.min(ancho * 0.62, 520, alto + (limite - fondo() - 12)); ponerAlto(alto); }   // sobra: pantalla más grande
+    if (z < 1) v.style.setProperty('--consola-ancho', Math.max(280, Math.min(maxW, ancho * z + 24)) + 'px');   // mismo ancho que el control encogido
+    return true;
+  }
   function colocar() {
+    if (ajustarConsola()) return;
     if (v.hidden) { ajustarDock(); return; }
     if (ajustarDock()) { v.style.left = ''; v.style.top = ''; return; }
     const c = caja();
@@ -435,7 +480,7 @@ export function iniciarSimulador() {
   const asa = v.querySelector('.sim-cab');
   let arrastre = null;
   asa.addEventListener('pointerdown', (ev) => {
-    if (ev.target.closest('button') || v.classList.contains('dock')) return;
+    if (ev.target.closest('button') || v.classList.contains('dock') || v.classList.contains('consola')) return;
     ev.preventDefault();
     asa.setPointerCapture(ev.pointerId);
     const m = new DOMMatrix(getComputedStyle(escena).transform === 'none' ? undefined : getComputedStyle(escena).transform).inverse();

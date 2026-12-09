@@ -100,3 +100,43 @@ body.sim-dock #pantalla-control { align-items: flex-start !important; }
 .sim-cargando { position: absolute; inset: 0; display: none; place-items: center; font: 700 11px var(--mono); letter-spacing: .1em; color: var(--plata-3); }
 .sim.cargando .sim-cargando { display: grid; }
 .sim.dock.compacta { --alto-plano: 64px; }
+
+/* ---------- Modo consola: arriba la pantalla con la máquina, bisagra y abajo el control ---------- */
+body.sim-consola #pantalla-control .escena { justify-content: flex-start !important; }
+body.sim-consola #pantalla-control { align-items: flex-start !important; }
+body.sim-consola #escena > .barra { order: -2; }
+body.sim-consola .antena { display: none !important; }
+body.sim-consola #remoto { margin-top: 0 !important; }
+.sim.consola {
+  order: -1; position: relative; left: auto !important; top: auto !important; right: auto; bottom: auto; z-index: 2; flex-shrink: 0;
+  width: var(--consola-ancho, 100%); max-width: calc(100% - 16px); margin: 6px auto 20px; padding: 14px 18px 16px;
+  border: 0; border-radius: 34px 34px 22px 22px; overflow: visible; touch-action: auto;
+  background: linear-gradient(165deg, #252B37 0%, #10141C 45%, #05070C 100%);
+  box-shadow: 0 0 0 3px var(--plata-3), 0 0 0 7px var(--plata-1), 0 0 0 9px var(--plata-4),
+    0 30px 60px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .12);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+/* bisagra entre las dos mitades */
+.sim.consola::after {
+  content: ""; position: absolute; left: 50%; bottom: -21px; width: 44%; height: 13px; transform: translateX(-50%);
+  border-radius: 7px; background: linear-gradient(180deg, var(--plata-4), var(--plata-1) 45%, var(--plata-3));
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .6), inset 0 -1px 0 rgba(0, 0, 0, .25);
+}
+/* «cámara» y bocinas del bisel */
+.sim.consola::before {
+  content: ""; position: absolute; left: 50%; top: 5px; width: 5px; height: 5px; transform: translateX(-50%); border-radius: 50%;
+  background: #7DF9FF; box-shadow: 0 0 8px #7DF9FF; opacity: .75;
+}
+.sim.consola .sim-cuerpo {
+  border-radius: 14px; overflow: hidden; background: #0a1020;
+  box-shadow: 0 0 0 2px #05070c, 0 0 0 3px rgba(125, 249, 255, .28), inset 0 0 24px rgba(0, 0, 0, .6);
+}
+.sim.consola .sim-hud { position: absolute; left: 0; right: 0; bottom: 0; border-top: 0; padding: 14px 40px 7px 10px;
+  background: linear-gradient(0deg, rgba(5, 8, 14, .88), transparent); }
+.sim.consola .sim-centrar { top: auto; bottom: 6px; right: 6px; }
+/* barra de título: flotando dentro de la pantalla, arriba a la derecha */
+.sim.consola .sim-cab { position: absolute; z-index: 3; top: 20px; right: 24px; min-height: 30px; padding: 2px 3px 2px 8px; cursor: default;
+  border: 1px solid rgba(125, 249, 255, .25); border-radius: 10px; background: rgba(8, 12, 22, .78); }
+.sim.consola .sim-asa, .sim.consola [data-sim="tamano"], .sim.consola .sim-titulo { display: none; }
+.sim.consola .sim-cmd { max-width: 150px; }
+.sim.consola .sim-btn { width: 26px; height: 26px; }
