@@ -36,7 +36,7 @@ const DEMO_PASOS = ['AVANZAR', 'RETROCEDER', 'GIRAR_IZQUIERDA', 'GIRAR_DERECHA',
 const nuevoEstado = () => ({
   x: 0, y: 0, th: 0, cab: 0, brazo: 0.35, pala: 0.2, luces: false, motor: false,
   mov: null, cmd: '', hasta: 0, demo: false, demoSig: 0, sonidoHasta: 0,
-  oruga: 0, rastro: [{ x: 0, y: 0 }], camX: 0, camY: 0,
+  oruga: 0, orugaI: 0, orugaD: 0, rastro: [{ x: 0, y: 0 }], camX: 0, camY: 0,
 });
 
 const ICONO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h11M4 18a2 2 0 1 0 0 .01M13 18a2 2 0 1 0 0 .01M4 15h10v-4H8l-2 4M10 11V8h3l6-4 2 5-3 1-2-3"/></svg>';
@@ -171,6 +171,10 @@ export function iniciarSimulador() {
       if (Math.hypot(s.x - u.x, s.y - u.y) > 0.06) { s.rastro.push({ x: s.x, y: s.y }); if (s.rastro.length > 500) s.rastro.shift(); }
     }
     if (m.v || m.w) s.oruga = (s.oruga + (m.v ? m.v * VELOCIDAD : 0.6) * dt) % 0.16;
+    if (m.v || m.w) {     // cada oruga por separado (3D): al girar en su lugar una avanza y la otra retrocede
+      const av = (m.v || 0) * VELOCIDAD, gi = (m.w || 0) * 0.3;
+      s.orugaI = (s.orugaI + (av + gi) * dt) % 1000; s.orugaD = (s.orugaD + (av - gi) * dt) % 1000;
+    }
     // la cámara sigue a la excavadora con suavidad
     const k = Math.min(1, dt * 3);
     s.camX += (s.x - s.camX) * k; s.camY += (s.y - s.camY) * k;

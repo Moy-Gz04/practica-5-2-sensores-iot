@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Prueba excavadora 3D</title>
+<style>html,body{margin:0;height:100%;background:#0a1020;color:#dfe6f5;font:14px system-ui;overflow:hidden}canvas{width:100%;height:calc(100% - 52px);display:block}
+nav{display:flex;gap:6px;padding:8px;flex-wrap:wrap}button{background:#1d2a4a;color:#dfe6f5;border:1px solid #3557c9;border-radius:8px;padding:6px 10px;cursor:pointer}</style></head>
+<body><nav id="b"></nav><canvas id="c"></canvas>
+<script type="module">
+// Herramienta para revisar el modelo 3D sin servidor: aplica comandos a un estado falso.
+import { crearVista3D } from '../assets/js/vistas/simulador-3d.js';
+const s = { x: 0, y: 0, th: 0, cab: 0, brazo: 0.35, pala: 0.2, luces: false, motor: true, sonidoHasta: 0, orugaI: 0, orugaD: 0, rastro: [{ x: 0, y: 0 }] };
+const MOV = { AVANZAR: { v: 1 }, RETROCEDER: { v: -1 }, GIRAR_IZQUIERDA: { w: -1 }, GIRAR_DERECHA: { w: 1 }, ROTAR_IZQUIERDA: { c: -1 }, ROTAR_DERECHA: { c: 1 }, SUBIR_BRAZO: { b: 1 }, BAJAR_BRAZO: { b: -1 }, ABRIR_PALA: { p: 1 }, CERRAR_PALA: { p: -1 } };
+let mov = null;
+const v = await crearVista3D(document.getElementById('c'));
+window.__s = s; window.__vista = v; window.__mov = (c) => { mov = MOV[c] || null; };
+for (const c of [...Object.keys(MOV), 'DETENER', 'LUCES', 'VISTA']) {
+  const b = document.createElement('button'); b.textContent = c; document.getElementById('b').append(b);
+  b.onclick = () => c === 'LUCES' ? (s.luces = !s.luces) : c === 'VISTA' ? v.cambiarVista() : (mov = MOV[c] || null);
+}
+let u = performance.now();
+(function bucle(t) {
+  const dt = Math.min(0.1, (t - u) / 1000); u = t; const m = mov || {};
+  if (m.w) s.th += m.w * 60 * dt; if (m.c) s.cab += m.c * 60 * dt;
+  if (m.b) s.brazo = Math.min(1, Math.max(0, s.brazo + m.b * 0.7 * dt)); if (m.p) s.pala = Math.min(1, Math.max(0, s.pala + m.p * 1.2 * dt));
+  if (m.v) { const r = s.th * Math.PI / 180; s.x += Math.sin(r) * m.v * 0.55 * dt; s.y -= Math.cos(r) * m.v * 0.55 * dt; }
+  if (m.v || m.w) { const av = (m.v || 0) * 0.55, gi = (m.w || 0) * 0.3; s.orugaI += (av + gi) * dt; s.orugaD += (av - gi) * dt; }
+  v.dibujar(s, t); requestAnimationFrame(bucle);
+})(u);
+</script></body></html>
