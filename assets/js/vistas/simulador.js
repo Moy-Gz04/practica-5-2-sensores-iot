@@ -437,7 +437,7 @@ export function iniciarSimulador() {
     const ancho = Math.min(maxW, Math.max(280, ...principal.map(b => caj(b).w)));
     v.style.setProperty('--consola-ancho', ancho + 'px');
     // girada (modo «girar» del teléfono): todo se mide en el sistema de la escena, que es más ancha que alta
-    const limite = girada() ? escena.offsetHeight - 8 : innerHeight - (document.querySelector('.creditos')?.offsetHeight || 0) - 10;
+    const limite = girada() ? escena.offsetHeight - 8 : innerHeight - (document.querySelector('.creditos')?.offsetHeight || 0) - 22;   // 22: aro plateado del control + aire
     const ponerAlto = (h) => v.style.setProperty('--alto-plano', Math.round(h) + 'px');
     let alto = Math.min(440, ancho * 0.5, limite * 0.42);
     ponerAlto(alto);

@@ -6,6 +6,7 @@ import { iniciarConectividad } from './servicios/conectividad.js';
 import { iniciarMonitoreo } from './vistas/monitoreo.js';
 import { iniciarControl } from './vistas/control.js';
 import { iniciarSimulador } from './vistas/simulador.js';
+import { iniciarMenuLateral } from './vistas/menu-lateral.js';
 import { iniciarAdministracion } from './vistas/administracion.js';
 import { iniciarInvitado } from './vistas/invitado.js';
 import * as sesion from './servicios/sesion.js';
@@ -18,6 +19,7 @@ iniciarConectividad();
 iniciarMonitoreo();
 const control = iniciarControl();
 iniciarSimulador();                  // «Mostrar excavadora moverse» en todos los controles
+iniciarMenuLateral();                // computadora: la barra, la ayuda y los créditos van en un riel lateral
 const admin = iniciarAdministracion();
 iniciarInvitado();
 
