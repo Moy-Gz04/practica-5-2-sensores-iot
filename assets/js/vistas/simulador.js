@@ -433,7 +433,7 @@ export function iniciarSimulador() {
     bloques.forEach(limpiar);
     const vb = bloques.filter(b => b.offsetParent !== null && getComputedStyle(b).display !== 'none');
     const principal = vb.filter(b => !b.matches('.ayuda, .voz-barra'));
-    const maxW = escena.clientWidth - 16;
+    const ce = getComputedStyle(escena), maxW = escena.clientWidth - parseFloat(ce.paddingLeft) - parseFloat(ce.paddingRight) - 16;
     const ancho = Math.min(maxW, Math.max(280, ...principal.map(b => caj(b).w)));
     v.style.setProperty('--consola-ancho', ancho + 'px');
     // girada (modo «girar» del teléfono): todo se mide en el sistema de la escena, que es más ancha que alta

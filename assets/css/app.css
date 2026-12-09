@@ -892,38 +892,51 @@ body[data-control="joy"] .funcion { background: linear-gradient(180deg, var(--pl
 #robot-oye.ignorado { color: var(--plata-4); font-style: italic; font-size: 12px; }
 
 /* =========================================================
-   Menú lateral (computadora): la barra de botones, la ayuda y los créditos
-   van en un riel a la izquierda; cerrado solo muestra iconos, ☰ lo abre.
-   (assets/js/vistas/menu-lateral.js)
+   Menú lateral (computadora): la barra de botones y los créditos van en un
+   panel fijo a la izquierda, siempre desplegado, para dejarle todo el alto
+   al control. (assets/js/vistas/menu-lateral.js)
    ========================================================= */
-.chip-menu-lateral, .barra-pie { display: none; }
+.barra-pie { display: none; }
 @media (min-width: 901px) and (min-height: 501px) {
   body[data-pantalla="control"] #ayuda, body[data-pantalla="control"] .creditos { display: none !important; }
-  body[data-pantalla="control"] #pantalla-control .escena { padding-left: 92px; padding-top: 14px; min-height: calc(100dvh - var(--alto-cabecera, 64px) - 2px); justify-content: center; }
+  body[data-pantalla="control"] #pantalla-control .escena { padding-left: 286px; padding-top: 14px; min-height: calc(100dvh - var(--alto-cabecera, 64px) - 2px); justify-content: center; }
   body[data-pantalla="control"] #pantalla-control .escena > .barra {
     position: fixed; z-index: 30; left: 12px; top: calc(var(--alto-cabecera, 64px) + 10px); bottom: 12px;
-    width: 62px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 8px;
-    padding: 10px 8px; border-radius: 22px; overflow: hidden;
+    width: 256px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 8px;
+    padding: 12px 10px; border-radius: 22px; overflow: hidden;
     background: linear-gradient(180deg, rgba(16, 20, 30, .92), rgba(6, 9, 16, .92));
     border: 1px solid rgba(201, 206, 215, .14); box-shadow: 0 18px 40px rgba(0, 0, 0, .5);
-    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-    transition: width .22s cubic-bezier(.2, .8, .2, 1), box-shadow .22s;
   }
-  body[data-pantalla="control"] #pantalla-control .barra > .chip { justify-content: flex-start; width: 100%; min-height: 44px; padding: 0 0 0 14px; gap: 12px; white-space: nowrap; flex-shrink: 0; }
+  body[data-pantalla="control"] #pantalla-control .barra > .chip { justify-content: flex-start; width: 100%; min-height: 44px; padding: 0 14px; gap: 12px; white-space: nowrap; flex-shrink: 0; }
   body[data-pantalla="control"] #pantalla-control .barra > .chip svg { flex-shrink: 0; width: 18px; height: 18px; }
-  body[data-pantalla="control"] .chip-menu-lateral { display: inline-flex; border-color: rgba(125, 249, 255, .3); }
-  body[data-pantalla="control"] #pantalla-control .barra > .chip-menu-lateral { margin-bottom: 6px; }
-  /* cerrado: solo iconos */
-  body[data-pantalla="control"]:not(.menu-abierto) #pantalla-control .barra > .chip span,
-  body[data-pantalla="control"]:not(.menu-abierto) #pantalla-control .barra > .chip-select { display: none; }
-  body[data-pantalla="control"]:not(.menu-abierto) #pantalla-control .chip-sim .chip-sim-check { position: absolute; top: 4px; right: 4px; width: 12px; height: 12px; border-radius: 50%; margin: 0; }
-  body[data-pantalla="control"]:not(.menu-abierto) #pantalla-control .chip-sim.activa .chip-sim-check::after { width: 5px; height: 3px; border-width: 0 0 1.5px 1.5px; }
-  /* abierto: nombres, selector de unidad, ayuda y créditos */
-  body.menu-abierto[data-pantalla="control"] #pantalla-control .escena > .barra { width: 260px; box-shadow: 0 24px 60px rgba(0, 0, 0, .7), 0 0 0 1px rgba(125, 249, 255, .16); }
-  body.menu-abierto[data-pantalla="control"] #pantalla-control .barra > .chip-select { display: flex; padding: 0 12px; }
-  body.menu-abierto[data-pantalla="control"] #pantalla-control .chip-select select { max-width: none; width: 100%; }
-  body.menu-abierto[data-pantalla="control"] #pantalla-control .chip-sim-check { margin-left: auto; margin-right: 12px; }
-  body.menu-abierto[data-pantalla="control"] .barra-pie { display: grid; gap: 10px; margin-top: auto; padding: 12px 6px 2px; border-top: 1px solid rgba(201, 206, 215, .12); white-space: normal; }
-  .barra-pie p { margin: 0; font: 500 12px/1.45 var(--cuerpo); color: var(--plata-3); }
-  .barra-pie .barra-creditos { font-size: 11px; color: var(--plata-4); }
+  body[data-pantalla="control"] #pantalla-control .barra > .chip span { display: inline; }
+  /* regresar al menú: arriba y separado del resto */
+  body[data-pantalla="control"] #pantalla-control .barra > [data-accion="cambiar"] { margin-bottom: 8px; border-color: rgba(125, 249, 255, .3); background: rgba(34, 80, 217, .22); }
+
+  /* selector de unidad: etiqueta arriba y el nombre completo (en dos renglones si hace falta) */
+  body[data-pantalla="control"] #pantalla-control .barra > .chip-select {
+    display: grid; gap: 4px; align-items: start; min-height: 0; padding: 9px 14px 10px; border-radius: 16px; position: relative; cursor: pointer;
+  }
+  body[data-pantalla="control"] #pantalla-control .chip-select .sr {
+    position: static; width: auto; height: auto; overflow: visible; clip: auto;
+    font: 700 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--plata-4);
+  }
+  body[data-pantalla="control"] #pantalla-control .chip-select select {
+    -webkit-appearance: none; appearance: none; width: 100%; max-width: none; padding: 0 22px 0 0; cursor: pointer;
+    font: 600 13.5px/1.3 var(--cuerpo); color: var(--plata-1); white-space: normal; text-overflow: ellipsis; overflow: hidden;
+    background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237DF9FF' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right center / 16px;
+  }
+  body[data-pantalla="control"] #pantalla-control .chip-select:focus-within { border-color: var(--azul-claro); }
+
+  /* casilla de Simulación: grande y clara, encendida en cian */
+  body[data-pantalla="control"] #pantalla-control .chip-sim .chip-sim-check {
+    position: static; margin: 0 0 0 auto; width: 22px; height: 22px; border-radius: 7px;
+    border: 2px solid rgba(201, 206, 215, .7); background: rgba(255, 255, 255, .04);
+  }
+  body[data-pantalla="control"] #pantalla-control .chip-sim.activa .chip-sim-check { background: #7DF9FF; border-color: #7DF9FF; box-shadow: 0 0 10px rgba(125, 249, 255, .55); }
+  body[data-pantalla="control"] #pantalla-control .chip-sim.activa .chip-sim-check::after { width: 9px; height: 5px; border-width: 0 0 2.5px 2.5px; }
+
+  /* créditos al pie del panel */
+  body[data-pantalla="control"] .barra-pie { display: block; margin-top: auto; padding: 12px 6px 2px; border-top: 1px solid rgba(201, 206, 215, .12); }
+  .barra-pie p { margin: 0; font: 500 11px/1.45 var(--cuerpo); color: var(--plata-4); }
 }
