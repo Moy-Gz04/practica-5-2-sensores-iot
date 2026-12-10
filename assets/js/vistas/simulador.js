@@ -382,7 +382,7 @@ export function iniciarSimulador() {
   const caj = (el) => aLocal(el.getBoundingClientRect());           // caja en coordenadas de la escena
   // El control se escala desde arriba (transform) y se recoge el espacio que sobra con margen negativo:
   // funciona igual con bloques de ancho fijo o al 100 % (cámara de Gestos, paneles de Sensores).
-  const limpiar = (b) => { b.style.transform = ''; b.style.transformOrigin = ''; b.style.marginBottom = ''; b.style.marginTop = ''; };
+  const limpiar = (b) => { b.style.transform = ''; b.style.transformOrigin = ''; b.style.marginBottom = ''; b.style.marginTop = ''; b.style.marginRight = ''; };
   function ajustarDock(compacta = false) {
     const dock = !v.hidden && esDock();
     v.classList.toggle('compacta', dock && compacta);
@@ -426,12 +426,15 @@ export function iniciarSimulador() {
   function ajustarConsola() {
     const on = !v.hidden && !minimizada;
     v.classList.toggle('consola', on); B.classList.toggle('sim-consola', on);
+    const lado = on && girada();
+    B.classList.toggle('sim-lado', lado);
     if (!on) return false;
     v.classList.remove('dock', 'dock-girado', 'compacta'); B.classList.remove('sim-dock');
     escena.style.paddingBottom = ''; v.style.left = ''; v.style.top = '';
     const bloques = Array.from(escena.children).filter(el => el !== v && !el.classList.contains('barra'));
     bloques.forEach(limpiar);
     const vb = bloques.filter(b => b.offsetParent !== null && getComputedStyle(b).display !== 'none');
+    if (lado) return consolaLado(vb);
     const principal = vb.filter(b => !b.matches('.ayuda, .voz-barra'));
     const ce = getComputedStyle(escena), maxW = escena.clientWidth - parseFloat(ce.paddingLeft) - parseFloat(ce.paddingRight) - 16;
     const ancho = Math.min(maxW, Math.max(280, ...principal.map(b => caj(b).w)));
@@ -461,6 +464,40 @@ export function iniciarSimulador() {
     encoger(0.42);                                              // y si no, el control se encoge más
     if (z === 1 && fondo() < limite - 12) { alto = Math.min(ancho * 0.62, 520, alto + (limite - fondo() - 12)); ponerAlto(alto); }   // sobra: pantalla más grande
     if (z < 1) v.style.setProperty('--consola-ancho', Math.max(280, Math.min(maxW, ancho * z + 24)) + 'px');   // mismo ancho que el control encogido
+    return true;
+  }
+  // Control girado (teléfono en vertical, se usa acostado): la escena es ancha y baja, así que la pantalla
+  // va a la izquierda con la bisagra al lado y el control a la derecha, aprovechando todo el ancho.
+  // La orilla izquierda de la escena queda bajo la cabecera de la página: ese tramo se deja libre.
+  function consolaLado(vb) {
+    escena.style.setProperty('--lado-izq', ((document.querySelector('.cabecera')?.offsetHeight || 0) + 10) + 'px');
+    escena.style.setProperty('--lado-der', ((document.querySelector('.creditos')?.offsetHeight || 0) + 10) + 'px');   // el pie de la página tapa la otra orilla
+    const ce = getComputedStyle(escena);
+    const barra = escena.querySelector(':scope > .barra');
+    // hueco entre piezas (gap de la escena) y unos px de holgura para que nunca brinque a otra fila
+    const libreW = escena.clientWidth - parseFloat(ce.paddingLeft) - parseFloat(ce.paddingRight)
+      - (parseFloat(ce.columnGap) || 0) * vb.length - 6;
+    const libreH = escena.clientHeight - parseFloat(ce.paddingTop) - parseFloat(ce.paddingBottom) - (barra?.offsetHeight || 0) - 14;
+    const BISEL_V = 30, BISEL_H = 36, BISAGRA = 34;                  // relleno del bisel y hueco de la bisagra
+    const naturales = vb.map(b => ({ w: b.offsetWidth, h: b.offsetHeight }));
+    const ctlW = naturales.reduce((s, n) => s + n.w, 0) || 1, ctlH = Math.max(1, ...naturales.map(n => n.h));
+    // la pantalla toma el alto disponible y un ancho proporcionado; el control se escala con lo que sobra
+    let alto = Math.max(120, libreH - BISEL_V);
+    let ancho = Math.min(alto * 1.35 + BISEL_H, libreW * 0.48);
+    alto = Math.min(alto, (ancho - BISEL_H) / 1.1);
+    let z = Math.min(1, (libreW - ancho - BISAGRA) / ctlW, libreH / ctlH);
+    if (z < 0.6) {                                                  // control demasiado chico: se le cede ancho
+      ancho = Math.max(220, libreW - BISAGRA - ctlW * 0.6);
+      z = Math.min(1, (libreW - ancho - BISAGRA) / ctlW, libreH / ctlH);
+      alto = Math.min(alto, (ancho - BISEL_H) / 1.1);
+    }
+    v.style.setProperty('--consola-ancho', Math.round(ancho) + 'px');
+    v.style.setProperty('--alto-plano', Math.round(alto) + 'px');
+    vb.forEach((b, k) => {
+      b.style.transformOrigin = 'top left'; b.style.transform = `scale(${z.toFixed(3)})`;
+      b.style.marginRight = `${-(naturales[k].w * (1 - z)).toFixed(1)}px`;
+      b.style.marginBottom = `${-(naturales[k].h * (1 - z)).toFixed(1)}px`;
+    });
     return true;
   }
   function colocar() {

@@ -140,3 +140,22 @@ body.sim-consola #remoto { margin-top: 0 !important; }
 .sim.consola .sim-asa, .sim.consola [data-sim="tamano"], .sim.consola .sim-titulo { display: none; }
 .sim.consola .sim-cmd { max-width: 150px; }
 .sim.consola .sim-btn { width: 26px; height: 26px; }
+
+/* ---------- Consola acostada (control girado): pantalla a la izquierda, bisagra al lado, control a la derecha ---------- */
+body.sim-consola.sim-lado #pantalla-control .escena {
+  flex-direction: row !important; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center !important; column-gap: 0;
+}
+body.sim-lado #escena > .barra { flex: 0 0 100%; justify-content: center; }
+body.sim-lado .sim.consola { margin: 0 34px 0 0; max-width: none; border-radius: 34px 22px 22px 34px; }
+body.sim-lado .sim.consola::after {
+  left: auto; right: -23px; top: 50%; bottom: auto; width: 13px; height: 44%; transform: translateY(-50%);
+  background: linear-gradient(90deg, var(--plata-4), var(--plata-1) 45%, var(--plata-3));
+}
+body.sim-lado .sim.consola::before { left: 6px; top: 50%; transform: translateY(-50%); }
+body.sim-lado.sim-consola #remoto { margin-top: 0 !important; }
+body.sim-consola.sim-lado #pantalla-control .escena {
+  padding-left: var(--lado-izq, 16px) !important; padding-right: var(--lado-der, 16px) !important;
+}
+/* el control conserva su ancho de diseño y se escala completo (no se encoge al 100 % del hueco) */
+body.sim-lado #escena > :not(.barra):not(.sim) { flex: none; }
+body.sim-lado #escena > .remoto { width: 660px !important; }
