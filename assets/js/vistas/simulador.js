@@ -23,6 +23,11 @@ const CABINA = 60;        // grados por segundo de la cabina
 const BRAZO = 0.7;        // fracción del recorrido por segundo
 const PALA = 1.2;
 const MAX_MS = 60000;     // igual que la duración máxima de un comando en el servidor
+// Mismas reglas que el ESP32 (ESP32_IoT.ino), para que la máquina simulada se porte como la real:
+const TOQUE_MS = 800;        // modo «toque»: un pulso corto y se detiene
+const CONTINUO_MS = 30000;   // modo «continuo» (RC Clásico): sigue hasta otra orden o ALTO, con este tope
+const MANTENER_MS = 1500;    // modo «mantener» (Gamepad): se detiene si deja de llegar el aviso «mantener»
+const MINIMO_MS = 300;       // ningún botón se suelta antes de esto
 
 const MOV = {
   AVANZAR: { v: 1 }, RETROCEDER: { v: -1 },
@@ -35,7 +40,7 @@ const DEMO_PASOS = ['AVANZAR', 'RETROCEDER', 'GIRAR_IZQUIERDA', 'GIRAR_DERECHA',
 
 const nuevoEstado = () => ({
   x: 0, y: 0, th: 0, cab: 0, brazo: 0.35, pala: 0.2, luces: false, motor: false,
-  mov: null, cmd: '', hasta: 0, demo: false, demoSig: 0, sonidoHasta: 0,
+  mov: null, cmd: '', hasta: 0, desde: 0, sostenido: false, demo: false, demoSig: 0, sonidoHasta: 0,
   oruga: 0, orugaI: 0, orugaD: 0, rastro: [{ x: 0, y: 0 }], camX: 0, camY: 0,
 });
 
@@ -123,12 +128,17 @@ export function iniciarSimulador() {
   let ultimo = performance.now(), cuadro = 0, hudT = 0;
 
   // ---------- Comandos ----------
-  function aplicar(cmd, ms = 0, desdeDemo = false) {
+  // modo: «toque», «continuo» o «mantener» (como llega en el evento «movimiento»); ms: duración fija (DEMO)
+  function aplicar(cmd, ms = 0, desdeDemo = false, modo = '') {
     cmd = String(cmd || '').toUpperCase();
     const ahora = performance.now();
-    if (!desdeDemo) s.demo = false;
-    if (cmd === 'DETENER') { s.mov = null; s.demo = false; }
-    else if (MOV[cmd]) { s.mov = MOV[cmd]; s.hasta = ahora + (ms > 0 ? ms : MAX_MS); }
+    if (!desdeDemo) s.demo = false;                       // como el ESP: cualquier otro botón termina la demo
+    if (cmd === 'DETENER') { s.mov = null; s.demo = false; s.sostenido = false; }
+    else if (MOV[cmd]) {
+      const dur = ms > 0 ? ms : modo === 'continuo' ? CONTINUO_MS : modo === 'mantener' ? MANTENER_MS : modo ? TOQUE_MS : MAX_MS;
+      if (s.mov !== MOV[cmd]) s.desde = ahora;              // mismo botón ya presionado: solo extiende el tiempo
+      s.mov = MOV[cmd]; s.hasta = ahora + dur; s.sostenido = modo === 'mantener';
+    }
     else if (cmd === 'LUCES') s.luces = !s.luces;
     else if (cmd === 'SONIDO') s.sonidoHasta = ahora + 1300;
     else if (cmd === 'ENCENDER') s.motor = !s.motor;
@@ -145,11 +155,17 @@ export function iniciarSimulador() {
 
   socket.alMensaje((m) => {
     if (!m || typeof m !== 'object' || m.id_vehiculo !== idVehiculo()) return;
-    if (m.evento === 'movimiento' && m.comando) aplicar(m.comando);
+    if (m.evento === 'movimiento' && m.comando) aplicar(m.comando, 0, false, m.modo || 'toque');
+    else if (m.evento === 'mantener') { if (s.mov && !s.demo) s.hasta = performance.now() + MANTENER_MS; }   // el botón sigue presionado
+    else if (m.evento === 'soltar') {                     // botón soltado (o fin de la prueba): se detiene, respetando el mínimo
+      if (s.mov && !s.demo) s.hasta = Math.max(s.desde + MINIMO_MS, performance.now());
+    }
     else if (m.evento === 'demo_movimiento' && m.comando) aplicar(m.comando, Number(m.duracion_ms) || 0);
     else if (['demo_fin', 'demo_cancelada'].includes(m.evento)) aplicar('DETENER');
   });
   alCambiarVehiculo(() => { s = nuevoEstado(); pintarCmd(''); });
+  // Como el ESP: sin enlace con el servidor no se mueve (la demo aleatoria sí sigue sola)
+  socket.alCambiarEstado((e) => { if (e?.fase === 'desconectado' && s.mov && !s.demo) { s.mov = null; pintarCmd(''); } });
 
   // ---------- Física ----------
   function avanzar(dt, ahora) {

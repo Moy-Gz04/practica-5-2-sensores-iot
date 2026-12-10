@@ -227,7 +227,24 @@ export function iniciarControl() {
   addEventListener('pointercancel', fin);
   remoto.addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('blur', () => { if (st.sostenido) soltarSostenido(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && st.sostenido) soltarSostenido(); });
+  // Al salir del control (otra pantalla, Monitoreo/Administración, otra pestaña, bloquear el teléfono o cerrar la
+  // página) la máquina se detiene: el RC Clásico ya no sigue en «continuo» ni el joystick queda empujado.
+  // La DEMO aleatoria sí sigue: está hecha para correr sola en el ESP.
+  function detenerAlSalir() {
+    const movia = B.classList.contains('moviendo') && !st.demoAleatoria;   // se mide antes: soltar quita la clase
+    if (st.sostenido) soltarSostenido();
+    joySoltar(false);
+    if (movia) {
+      $$('#remoto .activa').forEach(b => b.classList.remove('activa'));
+      B.classList.remove('moviendo');
+      enviar('DETENER', 'toque');
+    }
+  }
+  const alSalirDelControl = () => { if (!enControl() || ['admin'].includes(B.dataset.vista || '')) detenerAlSalir(); };
+  new MutationObserver(alSalirDelControl).observe(B, { attributes: true, attributeFilter: ['data-pantalla', 'data-vista'] });
+  addEventListener('hashchange', alSalirDelControl);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) detenerAlSalir(); });
+  addEventListener('pagehide', detenerAlSalir);
 
   // DEMO aleatoria: el ESP elige movimientos al azar sin parar (no depende de la señal: con una sola orden basta)
   function iniciarDemoAleatoria(b) {
