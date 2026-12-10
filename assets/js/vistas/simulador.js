@@ -322,7 +322,11 @@ export function iniciarSimulador() {
     requestAnimationFrame(colocar);
     if (!v.hidden) { preparar3d(); arrancar(); }
   }
-  chip.addEventListener('click', () => { activo = !activo; guardado('ctl.simulador', activo ? 'si' : 'no'); actualizar(); });
+  chip.addEventListener('click', () => {
+    activo = !activo; guardado('ctl.simulador', activo ? 'si' : 'no');
+    if (activo) { minimizada = false; guardado('ctl.simMin', 'no'); }   // al activarla siempre se ve completa
+    actualizar();
+  });
   v.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-sim]'); if (!b) return;
     const a = b.dataset.sim;
@@ -340,8 +344,11 @@ export function iniciarSimulador() {
   const MARGEN = 8;
   function caja() {   // el contenedor real: la pantalla, o la escena si está girada (modo «girar» del teléfono)
     const girada = getComputedStyle(escena).transform !== 'none';
-    return girada ? { w: escena.offsetWidth, h: escena.offsetHeight, girada, arriba: 52 }
-      : { w: innerWidth, h: innerHeight, girada, arriba: (document.querySelector('.cabecera')?.offsetHeight || 0) + 52 };
+    // en computadora la barra es un menú lateral fijo a la izquierda: la ventana empieza a su derecha
+    const barra = escena.querySelector(':scope > .barra');
+    const izq = !girada && barra && getComputedStyle(barra).position === 'fixed' ? Math.round(barra.getBoundingClientRect().right) + MARGEN : MARGEN;
+    return girada ? { w: escena.offsetWidth, h: escena.offsetHeight, girada, arriba: 52, izq }
+      : { w: innerWidth, h: innerHeight, girada, arriba: (document.querySelector('.cabecera')?.offsetHeight || 0) + 52, izq };
   }
   // Pasa un rectángulo de la pantalla al sistema de coordenadas de la escena (que puede estar girada)
   function aLocal(r) {
@@ -357,14 +364,14 @@ export function iniciarSimulador() {
   // Busca el lugar que tape menos botones del control que se está usando
   function mejorLugar() {
     const c = caja(), W = v.offsetWidth, H = v.offsetHeight;
-    const libreX = Math.max(0, c.w - W - MARGEN * 2), libreY = Math.max(0, c.h - H - MARGEN - c.arriba);
+    const libreX = Math.max(0, c.w - W - MARGEN - c.izq), libreY = Math.max(0, c.h - H - MARGEN - c.arriba);
     const obst = Array.from(escena.querySelectorAll('button, select, a, input, video, canvas, .tecla, .lcd, .robot-pantalla, .joy'))
       .filter(el => !v.contains(el) && !el.closest('.barra') && el.offsetParent !== null)
       .map(el => el.getBoundingClientRect()).filter(r => r.width > 2 && r.height > 2).map(aLocal);
     let mejor = { fx: 0, fy: 1 }, menor = Infinity;
     const N = 8;
     for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
-      const fx = i / N, fy = j / N, x = MARGEN + libreX * fx, y = c.arriba + libreY * fy;
+      const fx = i / N, fy = j / N, x = c.izq + libreX * fx, y = c.arriba + libreY * fy;
       let tapa = 0;
       for (const o of obst) {
         const ix = Math.min(x + W, o.x + o.w) - Math.max(x, o.x), iy = Math.min(y + H, o.y + o.h) - Math.max(y, o.y);
@@ -505,10 +512,10 @@ export function iniciarSimulador() {
     if (v.hidden) { ajustarDock(); return; }
     if (ajustarDock()) { v.style.left = ''; v.style.top = ''; return; }
     const c = caja();
-    const libreX = Math.max(0, c.w - v.offsetWidth - MARGEN * 2);
+    const libreX = Math.max(0, c.w - v.offsetWidth - MARGEN - c.izq);
     const libreY = Math.max(0, c.h - v.offsetHeight - MARGEN - c.arriba);
     const p = leerPos() || mejorLugar();
-    v.style.left = Math.round(MARGEN + libreX * Math.min(1, Math.max(0, p.fx))) + 'px';
+    v.style.left = Math.round(c.izq + libreX * Math.min(1, Math.max(0, p.fx))) + 'px';
     v.style.top = Math.round(c.arriba + libreY * Math.min(1, Math.max(0, p.fy))) + 'px';
   }
   addEventListener('resize', () => requestAnimationFrame(colocar));
@@ -529,7 +536,7 @@ export function iniciarSimulador() {
     const dx = ev.clientX - arrastre.x, dy = ev.clientY - arrastre.y;
     const lx = arrastre.m.a * dx + arrastre.m.c * dy, ly = arrastre.m.b * dx + arrastre.m.d * dy;   // en el sistema de la escena
     const c = caja();
-    const left = Math.min(c.w - v.offsetWidth - MARGEN, Math.max(MARGEN, arrastre.left + lx));
+    const left = Math.min(c.w - v.offsetWidth - MARGEN, Math.max(c.izq, arrastre.left + lx));
     const top = Math.min(c.h - v.offsetHeight - MARGEN, Math.max(c.arriba, arrastre.top + ly));
     v.style.left = left + 'px'; v.style.top = top + 'px';
   });
@@ -537,8 +544,8 @@ export function iniciarSimulador() {
     if (!arrastre || ev.pointerId !== arrastre.id) return;
     arrastre = null; v.classList.remove('arrastrando');
     const c = caja();
-    const libreX = Math.max(1, c.w - v.offsetWidth - MARGEN * 2), libreY = Math.max(1, c.h - v.offsetHeight - MARGEN - c.arriba);
-    guardado(llavePos(), JSON.stringify({ fx: (v.offsetLeft - MARGEN) / libreX, fy: (v.offsetTop - c.arriba) / libreY }));
+    const libreX = Math.max(1, c.w - v.offsetWidth - MARGEN - c.izq), libreY = Math.max(1, c.h - v.offsetHeight - MARGEN - c.arriba);
+    guardado(llavePos(), JSON.stringify({ fx: (v.offsetLeft - c.izq) / libreX, fy: (v.offsetTop - c.arriba) / libreY }));
   };
   asa.addEventListener('pointerup', soltar);
   asa.addEventListener('pointercancel', soltar);
